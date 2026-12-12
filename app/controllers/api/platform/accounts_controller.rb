@@ -29,21 +29,21 @@ module Api
           return render json: { error: 'Not authorized' }, status: :forbidden
         end
 
-        account = Account.find_by(external_id: params[:external_id])
-        created = account.nil?
-
-        user, api_token =
+        user, api_token, created =
           ApplicationRecord.transaction do
+            # Serialize with a first Studio sign-in when provisioning or rotating an account's API sender.
+            account = Account.lock.find_by(external_id: params[:external_id])
+            new_account = account.nil?
             account ||= create_account
             user = find_or_create_user(account)
 
             upsert_webhook(account) if params[:webhook].present?
             update_consent(account) if params.key?(:consent)
 
-            [user, rotate_token(user)]
+            [user, rotate_token(user), new_account]
           end
 
-        render json: { account_id: account.id, user_id: user.id, api_token: },
+        render json: { account_id: user.account_id, user_id: user.id, api_token: },
                status: created ? :created : :ok
       end
 
@@ -86,9 +86,14 @@ module Api
       def find_or_create_user(account)
         email = params[:email].to_s.strip.downcase
 
-        user = account.users.active.find_by(email:) ||
-               account.users.create!(email:, password: SecureRandom.hex, role: User::ADMIN_ROLE,
-                                     confirmed_at: Time.current)
+        user = account.users.active.find_by(email:)
+        if user && !user.stands_for_tenant?
+          user.errors.add(:email, :taken)
+          raise ActiveRecord::RecordInvalid, user
+        end
+
+        user ||= account.users.create!(email:, password: SecureRandom.hex, role: User::ADMIN_ROLE,
+                                       confirmed_at: Time.current)
 
         stand_for_tenant(user, account)
 
