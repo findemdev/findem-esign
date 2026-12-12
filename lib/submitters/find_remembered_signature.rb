@@ -52,11 +52,11 @@ module Submitters
     end
 
     def find_signature_from_uuid(submitter, uuid)
-      signature_attachment = ActiveStorage::Attachment.find_by(uuid:)
+      signature_attachment = ActiveStorage::Attachment.find_by(uuid:, record_type: 'Submitter')
 
       return unless signature_attachment
-
-      return if signature_attachment.record.email != submitter.email
+      return unless signature_attachment.record&.account_id == submitter.account_id
+      return unless signature_attachment.record.email == submitter.email
 
       signature_attachment
     end

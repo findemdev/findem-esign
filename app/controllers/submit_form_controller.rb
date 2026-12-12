@@ -32,18 +32,18 @@ class SubmitFormController < ApplicationController
 
     @attachments_index = build_attachments_index(submission)
 
-    if current_user && current_user.email == @submitter.email
+    if current_user && current_user.account_id == @submitter.account_id && current_user.email == @submitter.email
       @current_user_data = current_user.as_json(only: %i[first_name last_name], methods: %i[full_name])
 
       initials = UserConfigs.load_initials(current_user)
+      signature = UserConfigs.load_signature(current_user) if @form_configs[:prefill_signature]
 
       @prefill_initials = Submitters.build_prefill_attachment_data(@submitter, initials) if initials
     end
 
     return unless @form_configs[:prefill_signature]
 
-    signature = UserConfigs.load_signature(current_user) ||
-                Submitters::FindRememberedSignature.call(@submitter, params, cookies)
+    signature ||= Submitters::FindRememberedSignature.call(@submitter, params, cookies)
 
     @prefill_signature = Submitters.build_prefill_attachment_data(@submitter, signature) if signature
   end

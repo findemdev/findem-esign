@@ -193,6 +193,19 @@ describe 'Platform accounts API' do
       expect(response.parsed_body['error']).to eq('Email has already been taken')
     end
 
+    it 'does not turn an existing Studio user into the API sender' do
+      account = create(:account, external_id:)
+      person = create(:user, account:, email: body[:email], platform_subject: 'u_jules', role: 'member')
+
+      expect do
+        post('/api/platform/accounts', params: body.to_json, headers:)
+      end.not_to change(AccessToken, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(person.reload).to have_attributes(role: 'member', platform_subject: 'u_jules')
+      expect(person.stands_for_tenant?).to be(false)
+    end
+
     context 'with a separately scoped ATS credential' do
       let(:ats_token) { 'synthetic-ats-platform-token' }
       let(:ats_headers) { headers.merge('Authorization' => "Bearer #{ats_token}") }

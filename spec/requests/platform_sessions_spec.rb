@@ -23,6 +23,11 @@ describe 'Platform sign-in hand-off' do
     session['warden.user.user.key']&.first&.first
   end
 
+  def open_workspace(**overrides)
+    payload = claims.merge(overrides).merge(jti: SecureRandom.base58(24))
+    get '/platform/session', params: { token: token_for(payload) }
+  end
+
   before do
     stub_const('ENV', ENV.to_h.except('ATS_PLATFORM_CONFIG_FILE').merge('PLATFORM_API_TOKEN' => platform_token))
     allow(PlatformSessions).to receive(:claim_once) { |jti| claimed.add?(jti).present? }
@@ -188,12 +193,141 @@ describe 'Platform sign-in hand-off' do
     expect(response.body).to include('no Findem Sign account yet', 'Back to Findem Studio')
   end
 
-  it 'refuses an email that signs in to another account' do
-    create(:user, account: create(:account), email: 'jules@northwind.test')
+  it 'keeps the same person’s documents and permissions separate when switching workspaces and back' do
+    other = create(:account, external_id: 'second-workspace')
+    Accounts.create_initial_configs(account)
+    Accounts.create_initial_configs(other)
+    admin = create(:user, account:, email: 'jules@northwind.test')
+    template = create(:template, account:, author: admin)
+    first = create(:submission, :with_submitters, template:, created_by_user: admin)
 
-    expect { get '/platform/session', params: { token: token_for } }.not_to change(User, :count)
+    expect { open_workspace }.not_to change(User, :count)
 
+    expect(signed_in_user_id).to eq(admin.id)
+    expect(admin.reload.platform_subject).to eq('u_jules')
+
+    expect do
+      open_workspace(tenant: other.external_id, email: '  JULES@northwind.test ', role: 'member')
+    end.to change(User, :count).by(1)
+
+    member = other.users.find_by!(email: admin.email)
+    expect(member).to have_attributes(role: User::MEMBER_ROLE, platform_subject: 'u_jules')
+    expect(signed_in_user_id).to eq(member.id)
+    expect(admin.reload.role).to eq(User::ADMIN_ROLE)
+
+    get "/submissions/#{first.id}"
+    expect(response).to redirect_to('/')
+    get '/settings/account'
+    expect(response).to redirect_to('/')
+
+    second_template = create(:template, account: other, author: member)
+    second = create(:submission, :with_submitters, template: second_template, created_by_user: member)
+    get "/submissions/#{second.id}"
+    expect(response).to have_http_status(:ok)
+
+    expect { open_workspace }.not_to change(User, :count)
+    expect(signed_in_user_id).to eq(admin.id)
+    expect(member.reload.role).to eq(User::MEMBER_ROLE)
+    get "/submissions/#{second.id}"
+    expect(response).to redirect_to('/')
+    get "/submissions/#{first.id}"
+    expect(response).to have_http_status(:ok)
+  end
+
+  it 'keeps password sign-in and recovery with an existing local user of the same email' do
+    local = create(:user, email: 'jules@northwind.test')
+    open_workspace
+    person = account.users.find_by!(email: local.email)
+    expect(signed_in_user_id).to eq(person.id)
+    delete destroy_user_session_path
+
+    post user_password_path, params: { user: { email: local.email } }
+    expect(local.reload.reset_password_token).to be_present
+    expect(person.reload.reset_password_token).to be_nil
+
+    person.update!(otp_required_for_login: true)
+    post '/sign_in', params: { user: { email: local.email, password: 'password' } }
+    expect(signed_in_user_id).to eq(local.id)
+  end
+
+  it 'does not offer Studio profiles for password authentication or recovery' do
+    open_workspace
+    person = account.users.find_by!(platform_subject: 'u_jules')
+    expect(User.find_for_database_authentication(email: person.email)).to be_nil
+    expect(User.send_reset_password_instructions(email: person.email)).not_to be_persisted
+    expect(person.reload.reset_password_token).to be_nil
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it 'keeps an invitation usable without prefilling the other workspace’s profile or signature' do
+    other = create(:account, external_id: 'elsewhere')
+    author = create(:user, account: other)
+    template = create(:template, account: other, author:, only_field_types: %w[signature])
+    invitation = create(:submission, :with_submitters, template:, created_by_user: author).submitters.first
+    invitation.update!(email: 'jules@northwind.test')
+
+    open_workspace
+    person = account.users.find_by!(platform_subject: 'u_jules')
+    own_template = create(:template, account:, author: person)
+    own = create(:submission, :with_submitters, template: own_template, created_by_user: person).submitters.first
+    own.update!(email: person.email)
+    saved = ActiveStorage::Attachment.create!(record: own, name: 'attachments', blob: own_template.documents.first.blob)
+    signed_uuid = Submitters::FindRememberedSignature.sign_signature_uuid(saved.uuid)
+    expect(Submitters::FindRememberedSignature.find_signature_from_uuid(own, saved.uuid)).to eq(saved)
+
+    allow(UserConfigs).to receive(:load_signature).and_call_original
+    get submit_form_path(slug: invitation.slug), params: { signed_signature_uuids: { person.email => signed_uuid } }
+
+    expect(response).to have_http_status(:ok)
+    form = response.parsed_body.at('submission-form')
+    expect(form['data-current-user']).to be_blank
+    expect(form['data-prefill-signature']).to be_blank
+    expect(UserConfigs).not_to have_received(:load_signature)
+  end
+
+  it 'does not give an existing profile to another Studio user or create a second one for a changed email' do
+    person = create(:user, account:, platform_subject: 'u_jules', email: 'jules@northwind.test', role: 'member')
+
+    expect { open_workspace(sub: 'another-person') }.not_to change(User, :count)
     expect(response).to have_http_status(:conflict)
+    expect(response.body).not_to include('Your email signs in to another organisation')
+    expect(signed_in_user_id).to be_nil
+
+    expect { open_workspace(email: 'elsewhere@northwind.test') }.not_to change(User, :count)
+    expect(response).to have_http_status(:conflict)
+    expect(person.reload).to have_attributes(role: 'member', platform_subject: 'u_jules', email: 'jules@northwind.test')
+  end
+
+  it 'keeps a disabled workspace profile disabled without blocking another workspace' do
+    person = create(:user, account:, email: 'jules@northwind.test', archived_at: Time.current)
+    other = create(:account, external_id: 'elsewhere')
+
+    expect { open_workspace }.not_to change(User, :count)
+    expect(response).to have_http_status(:forbidden)
+    expect(signed_in_user_id).to be_nil
+    expect(person.reload.platform_subject).to be_nil
+
+    open_workspace(tenant: other.external_id)
+    expect(signed_in_user_id).to eq(other.users.find_by!(email: person.email).id)
+  end
+
+  it 'never signs a person in as the API sender for the account' do
+    sender = create(:user, account:, email: 'jules@northwind.test')
+    sender.user_configs.create!(key: UserConfig::STANDS_FOR_TENANT, value: true)
+
+    expect { open_workspace(role: 'member') }.not_to change(User, :count)
+    expect(response).to have_http_status(:forbidden)
+    expect(signed_in_user_id).to be_nil
+    expect(sender.reload).to have_attributes(role: 'admin', platform_subject: nil)
+  end
+
+  it 'requires a nonempty Studio identity before matching a legacy user' do
+    person = create(:user, account:, email: 'jules@northwind.test')
+    ['', ' ', nil, ['u_jules']].each do |subject|
+      open_workspace(sub: subject)
+      expect(response).to have_http_status(:unauthorized)
+    end
+    expect(person.reload.platform_subject).to be_nil
     expect(signed_in_user_id).to be_nil
   end
 

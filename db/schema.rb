@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -539,6 +539,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_180000) do
     t.datetime "locked_at"
     t.boolean "otp_required_for_login", default: false, null: false
     t.string "otp_secret"
+    t.string "platform_subject"
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
@@ -548,8 +549,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_180000) do
     t.string "unlock_token"
     t.datetime "updated_at", null: false
     t.string "uuid", null: false
+    t.index ["account_id", "email"], name: "index_users_on_account_id_and_email", unique: true
+    t.index ["account_id", "platform_subject"], name: "index_users_on_account_id_and_platform_subject", unique: true
     t.index ["account_id"], name: "index_users_on_account_id"
-    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["email"], name: "index_users_on_unbound_email", unique: true, where: "(platform_subject IS NULL)"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
     t.index ["uuid"], name: "index_users_on_uuid", unique: true

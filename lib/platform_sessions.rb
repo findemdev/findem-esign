@@ -52,41 +52,63 @@ module PlatformSessions
     Sidekiq.redis { |conn| conn.call('SET', "platform_session:#{jti}", '1', 'NX', 'EX', TTL * 2) } == 'OK'
   end
 
-  # The person in their tenant's account, in the role the token gives them on this sign-in: an active user with the token's
-  # email, or a new one. An email that already signs in to another account is refused rather than moved.
+  # Studio signs the workspace, person and role together. A person has a separate user in each workspace.
   def user_for!(claims)
-    account = Account.active.find_by(external_id: claims['tenant'].to_s)
+    subject = claims['sub']
+    tenant = claims['tenant']
+    email = claims['email'].to_s.strip.downcase
+    raise Refused, :unauthorized unless subject.is_a?(String) && subject.present? && subject == subject.strip
+    raise Refused, :unauthorized unless tenant.is_a?(String) && tenant.present? && email.present?
+
+    account = Account.active.find_by(external_id: tenant)
 
     raise Refused, :not_found unless account
 
-    email = claims['email'].to_s.strip.downcase
-    user = User.find_by(email:)
-
-    raise Refused, :conflict if user && user.account_id != account.id
-    raise Refused, :forbidden if user&.archived_at?
-
+    user = account.users.find_by(platform_subject: subject)
     role = role_for(claims)
 
-    return create_user(account, email, claims['name'].to_s, role) unless user
+    return bind_user(account, subject, email, claims['name'].to_s, role) unless user
 
+    check_user!(user, subject, email)
     user.update_column(:role, role) if user.role != role
 
     user
+  end
+
+  # Serialize first opens only. Re-read under the lock so two tabs cannot create two users or race to claim a
+  # pre-existing user. Keeping that user's id preserves their documents, settings and audit history.
+  def bind_user(account, subject, email, name, role)
+    account.with_lock do
+      raise Refused, :not_found if account.archived_at?
+
+      user = account.users.find_by(platform_subject: subject) || account.users.find_by(email:)
+
+      if user
+        check_user!(user, subject, email)
+        user.update!(platform_subject: subject, role:)
+      else
+        first_name, last_name = name.strip.split(/\s+/, 2)
+        user = account.users.create!(platform_subject: subject, email:, first_name:, last_name:, role:,
+                                     password: SecureRandom.base58(32), confirmed_at: Time.current)
+      end
+
+      user
+    end
+  rescue ActiveRecord::RecordInvalid
+    raise Refused, :unauthorized
+  rescue ActiveRecord::RecordNotUnique
+    raise Refused, :conflict
+  end
+
+  def check_user!(user, subject, email)
+    raise Refused, :forbidden if user.archived_at? || user.stands_for_tenant?
+    raise Refused, :conflict if user.email != email || (user.platform_subject? && user.platform_subject != subject)
   end
 
   # The platform's owners and admins administer the account (`role: "admin"`); anyone else, and a token without a role, is
   # a member, who sees only the documents they sent (Ability).
   def role_for(claims)
     claims['role'] == User::ADMIN_ROLE ? User::ADMIN_ROLE : User::MEMBER_ROLE
-  end
-
-  def create_user(account, email, name, role)
-    first_name, last_name = name.strip.split(/\s+/, 2)
-
-    account.users.create!(email:, first_name:, last_name:, role:,
-                          password: SecureRandom.base58(32), confirmed_at: Time.current)
-  rescue ActiveRecord::RecordInvalid
-    raise Refused, :unauthorized
   end
 
   # A path on this site, never another origin or the API; anything else lands on the home page.

@@ -22,6 +22,7 @@
 #  locked_at              :datetime
 #  otp_required_for_login :boolean          default(FALSE), not null
 #  otp_secret             :string
+#  platform_subject       :string
 #  remember_created_at    :datetime
 #  reset_password_sent_at :datetime
 #  reset_password_token   :string
@@ -36,11 +37,13 @@
 #
 # Indexes
 #
-#  index_users_on_account_id            (account_id)
-#  index_users_on_email                 (email) UNIQUE
-#  index_users_on_reset_password_token  (reset_password_token) UNIQUE
-#  index_users_on_unlock_token          (unlock_token) UNIQUE
-#  index_users_on_uuid                  (uuid) UNIQUE
+#  index_users_on_account_id                       (account_id)
+#  index_users_on_account_id_and_email             (account_id,email) UNIQUE
+#  index_users_on_account_id_and_platform_subject  (account_id,platform_subject) UNIQUE
+#  index_users_on_reset_password_token             (reset_password_token) UNIQUE
+#  index_users_on_unbound_email                    (email) UNIQUE WHERE (platform_subject IS NULL)
+#  index_users_on_unlock_token                     (unlock_token) UNIQUE
+#  index_users_on_uuid                             (uuid) UNIQUE
 #
 # Foreign Keys
 #
@@ -83,7 +86,19 @@ class User < ApplicationRecord
   scope :admins, -> { where(role: ADMIN_ROLE) }
 
   validates :email, format: { with: /\A[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\z/ }
+  validates :email, uniqueness: { scope: :account_id }, if: :platform_subject?
   validate :email_kept_in_platform_account, on: :update
+
+  # Password sign-in, reset and unlock have no workspace context. Never select a Studio identity by email.
+  def self.find_first_by_auth_conditions(conditions, options = {})
+    super(conditions, options.merge(platform_subject: nil))
+  end
+
+  # Devise's Validatable uses this hook for its global email uniqueness and format checks. Studio users use
+  # the stricter format above and a unique email per account. Password and presence checks still apply.
+  def devise_will_save_change_to_email?
+    !platform_subject? && super
+  end
 
   def access_token
     super || build_access_token.tap(&:save!)
@@ -154,8 +169,7 @@ class User < ApplicationRecord
 
   private
 
-  # The platform signs a person in by their email (PlatformSessions), so nobody in a platform account changes it: taking
-  # another person's address would hand this user that person's sign-in and role.
+  # Only the platform supplies the email for a workspace identity.
   def email_kept_in_platform_account
     errors.add(:email, :invalid) if will_save_change_to_email? && account&.external_id?
   end

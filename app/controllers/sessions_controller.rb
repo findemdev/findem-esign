@@ -41,7 +41,7 @@ class SessionsController < Devise::SessionsController
       return
     end
 
-    if User.exists?(email:, otp_required_for_login: true) && sign_in_params[:otp_attempt].blank?
+    if User.exists?(email:, platform_subject: nil, otp_required_for_login: true) && sign_in_params[:otp_attempt].blank?
       respond_to do |format|
         format.html { render :otp, locals: { resource: User.new(sign_in_params) }, status: :unprocessable_content }
         format.json { render json: { otp_required: true, email_otp: false }, status: :unprocessable_content }
