@@ -1,0 +1,19 @@
+<section class="contract-library contract-narrow">
+  <h1>Transfer <%= pluralize(@total || @records.size, 'contract') %> to <%= @email %>?</h1>
+  <% if @sender %>
+    <p>This transfers all unmatched contracts from <strong><%= @sender %></strong> across the workspace. Showing <%= @records.size %> of <%= @total %> below.</p>
+  <% end %>
+  <p>The new owner can download all original files. Previous owners lose access unless they are workspace administrators.</p>
+  <% @records.each do |record| %>
+    <div class="contract-row">
+      <div class="contract-title">
+        <strong><%= record.subject %></strong>
+        <small>From <%= record.owner_email %> · <%= record.envelope_id %></small>
+      </div>
+    </div>
+  <% end %>
+  <div class="contract-line">
+    <%= button_to 'Confirm transfer', reassign_contracts_path, params: { transfer: @transfer }, class: 'btn btn-neutral' %>
+    <%= link_to 'Cancel', contracts_path, class: 'link' %>
+  </div>
+</section>

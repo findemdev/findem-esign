@@ -1,0 +1,31 @@
+<% fresh = @rows.reject { |row| row[:duplicate] } %>
+<section class="contract-library">
+  <h1>Review <%= pluralize(fresh.size, 'new contract') %></h1>
+  <p><%= fresh.count { |row| row[:reason] == 'matched' } %> matched by sender · <%= fresh.count { |row| row[:reason] == 'unmatched' } %> assigned to the fallback owner · <%= @rows.size - fresh.size %> already imported</p>
+  <% if @batch %>
+    <p>Workspace administrators and the assigned owner will have access. Nobody will receive a signature request.</p>
+    <div class="contract-line">
+      <%= button_to "Import #{pluralize(fresh.size, 'contract')}", confirm_contracts_path, params: { batch_id: @batch.id }, class: 'btn btn-neutral' %>
+      <%= button_to 'Discard preview', cancel_contracts_path, params: { batch_id: @batch.id }, class: 'btn' %>
+    </div>
+  <% else %>
+    <%= link_to 'Back to signed contracts', contracts_path, class: 'link' %>
+  <% end %>
+  <% @rows.sort_by { |row| row[:reason] == 'unmatched' ? 0 : 1 }.each do |row| %>
+    <div class="contract-row">
+      <div class="contract-title">
+        <strong><%= row[:attributes][:subject] %></strong>
+        <small><%= row[:attributes][:sender_email].presence || 'Unknown sender' %> · <%= row[:attributes][:envelope_id] %></small>
+        <small><%= row[:files].pluck(:name).join(' · ') %></small>
+      </div>
+      <% if row[:duplicate] %>
+        <span>Already imported · no change</span>
+      <% else %>
+        <div class="contract-person">
+          <%= row[:email] %>
+          <small><%= row[:reason] == 'matched' ? 'Matched sender' : 'Fallback owner' %></small>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</section>

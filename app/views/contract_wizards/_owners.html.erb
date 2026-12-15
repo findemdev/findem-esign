@@ -1,0 +1,9 @@
+<% rows.first(50).each do |sender, mapping| %>
+  <div class="contract-row">
+    <span class="contract-title"><%= sender.presence || 'Sender email missing' %><small><%= pluralize(mapping['count'], 'contract') %></small></span>
+    <span class="contract-person">Owner · <%= mapping['email'] %></span>
+  </div>
+<% end %>
+<% if rows.length > 50 %>
+  <p>Showing the first 50 of <%= rows.length %> senders. The CSV includes all envelopes.</p>
+<% end %>

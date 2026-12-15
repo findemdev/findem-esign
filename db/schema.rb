@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -161,6 +161,54 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_170000) do
     t.index ["username"], name: "index_console1984_users_on_username"
   end
 
+  create_table "contract_assignments", force: :cascade do |t|
+    t.bigint "imported_contract_id", null: false
+    t.string "actor_subject", null: false
+    t.string "actor_email", null: false
+    t.string "owner_subject", null: false
+    t.string "owner_email", null: false
+    t.string "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["imported_contract_id"], name: "index_contract_assignments_on_imported_contract_id"
+  end
+
+  create_table "contract_import_items", force: :cascade do |t|
+    t.bigint "contract_import_id", null: false
+    t.string "envelope_id", null: false
+    t.string "sender_email"
+    t.json "details", null: false
+    t.string "result", default: "pending", null: false
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["contract_import_id", "envelope_id"], name: "unique_envelope_in_import", unique: true
+    t.index ["contract_import_id", "result", "id"], name: "contract_import_pending"
+    t.index ["contract_import_id"], name: "index_contract_import_items_on_contract_import_id"
+  end
+
+  create_table "contract_imports", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "actor_subject", null: false
+    t.string "actor_email", null: false
+    t.string "fallback_subject", null: false
+    t.json "review", null: false
+    t.datetime "queued_at"
+    t.string "failure"
+    t.datetime "confirmed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "source"
+    t.string "phase"
+    t.text "connection"
+    t.json "settings"
+    t.bigint "received", default: 0, null: false
+    t.integer "cursor", default: 0, null: false
+    t.datetime "retry_at"
+    t.integer "generation", default: 0, null: false
+    t.index ["account_id"], name: "index_contract_imports_on_account_id"
+  end
+
   create_table "document_generation_events", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "event_name", null: false
@@ -257,6 +305,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_170000) do
     t.text "value", null: false
     t.index ["user_id", "key"], name: "index_encrypted_user_configs_on_user_id_and_key", unique: true
     t.index ["user_id"], name: "index_encrypted_user_configs_on_user_id"
+  end
+
+  create_table "imported_contracts", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contract_import_id", null: false
+    t.string "envelope_id", null: false
+    t.string "subject", null: false
+    t.string "sender_email"
+    t.text "signers"
+    t.datetime "completed_at", null: false
+    t.string "owner_subject", null: false
+    t.string "owner_email", null: false
+    t.boolean "needs_review", default: false, null: false
+    t.string "source_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "envelope_id"], name: "index_imported_contracts_on_account_id_and_envelope_id", unique: true
+    t.index ["account_id", "owner_subject", "completed_at"], name: "index_imported_contracts_by_owner"
+    t.index ["account_id"], name: "index_imported_contracts_on_account_id"
+    t.index ["contract_import_id"], name: "index_imported_contracts_on_contract_import_id"
   end
 
   create_table "lock_events", force: :cascade do |t|
@@ -603,6 +671,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_170000) do
   add_foreign_key "account_linked_accounts", "accounts", column: "linked_account_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "contract_assignments", "imported_contracts"
+  add_foreign_key "contract_import_items", "contract_imports"
+  add_foreign_key "contract_imports", "accounts"
   add_foreign_key "document_generation_events", "submitters"
   add_foreign_key "document_metadata", "accounts"
   add_foreign_key "dynamic_document_versions", "dynamic_documents"
@@ -613,6 +684,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_170000) do
   add_foreign_key "email_messages", "users", column: "author_id"
   add_foreign_key "encrypted_configs", "accounts"
   add_foreign_key "encrypted_user_configs", "users"
+  add_foreign_key "imported_contracts", "accounts"
+  add_foreign_key "imported_contracts", "contract_imports"
   add_foreign_key "mcp_tokens", "users"
   add_foreign_key "oauth_access_grants", "oauth_applications", column: "application_id"
   add_foreign_key "oauth_access_grants", "users", column: "resource_owner_id"

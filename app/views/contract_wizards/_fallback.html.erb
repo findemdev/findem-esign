@@ -1,0 +1,3 @@
+<%= form.label :fallback, 'Fallback owner' %>
+<%= form.select :fallback, @directory.options, { selected: @fallback, include_blank: 'Choose an active member' }, class: 'base-select', required: true %>
+<small>If a sender’s email has no unique Studio match, this member receives the contract. You can reassign contracts later.</small>

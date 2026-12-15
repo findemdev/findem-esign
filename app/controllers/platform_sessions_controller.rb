@@ -17,10 +17,12 @@ class PlatformSessionsController < ApplicationController
 
     return render 'errors/404', status: :not_found, layout: false if Docuseal.platform_api_token.blank?
 
-    user = PlatformSessions.user_for!(PlatformSessions.verify!(params[:token]))
+    claims = PlatformSessions.verify!(params[:token])
+    user = PlatformSessions.user_for!(claims)
 
     reset_session
     sign_in(user, force: true)
+    session[:contract_directory] = claims['jti'] if user.role == User::ADMIN_ROLE
 
     redirect_to PlatformSessions.next_path(params[:next])
   rescue PlatformSessions::Refused => e

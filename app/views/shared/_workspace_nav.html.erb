@@ -11,13 +11,19 @@
     <span class="studio-app-label"><%= t('esignature', default: 'E-signature') %></span>
   </div>
   <nav class="studio-rail-links" aria-label="<%= Docuseal.product_name %>">
-    <%= link_to templates_path, class: 'studio-nav-item', aria: { current: ('page' unless request.path.start_with?('/settings', '/submissions')) } do %>
+    <%= link_to templates_path, class: 'studio-nav-item', aria: { current: ('page' unless request.path.start_with?('/settings', '/submissions', '/contracts')) } do %>
       <%= svg_icon('files', class: 'w-4 h-4') %>
       <span><%= t('templates') %></span>
     <% end %>
     <%= link_to submissions_path, class: 'studio-nav-item', aria: { current: ('page' if request.path.start_with?('/submissions')) } do %>
       <%= svg_icon('send', class: 'w-4 h-4') %>
       <span><%= t('submissions') %></span>
+    <% end %>
+    <% if can?(:read, ImportedContract) && current_user == true_user %>
+      <%= link_to contracts_path, class: 'studio-nav-item', aria: { current: ('page' if request.path.start_with?('/contracts')) } do %>
+        <%= svg_icon('file_check', class: 'w-4 h-4') %>
+        <span>Signed contracts</span>
+      <% end %>
     <% end %>
     <%= link_to settings_profile_index_path, class: 'studio-nav-item', aria: { current: ('page' if request.path.start_with?('/settings')) } do %>
       <%= svg_icon('settings', class: 'w-4 h-4') %>

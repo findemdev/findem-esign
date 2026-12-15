@@ -1,0 +1,97 @@
+<section class="contract-library">
+  <header class="contract-line">
+    <h1>Signed contracts</h1>
+    <% if @admin %>
+      <% import_url = @directory ? new_contract_path : PlatformEntry.url_for(new_contract_path) %>
+      <% if import_url %>
+        <%= link_to 'Import contracts', import_url, class: 'btn btn-neutral', data: { turbo: false } %>
+      <% end %>
+    <% end %>
+  </header>
+  <% if @wizards.present? %>
+    <div class="import-activity">
+      <% @wizards.each do |import| %>
+        <%= link_to contract_wizard_path(import), class: 'contract-row', data: { turbo: false } do %>
+          <span class="contract-title">
+            <strong><%= import.source == 'upload' ? 'ZIP export' : import.settings.dig('account', 'account_name') || 'DocuSign' %></strong>
+            <small><%= import.created_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %></small>
+          </span>
+          <span class="link"><%= import.failure? ? 'Needs attention' : { 'review' => 'Review owners', 'choose' => 'Choose account', 'done' => 'View report', 'starting' => 'Connect', 'uploading' => 'Resume upload' }.fetch(import.phase, 'View progress') %></span>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if @last_batch %>
+    <% if @last_batch.confirmed_at? %>
+      <p>Last import · <%= pluralize(@last_batch.imported_contracts.count, 'contract') %> · <%= @last_batch.confirmed_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %></p>
+    <% elsif @last_batch.failure? %>
+      <p role="alert">The last import failed. <%= @last_batch.failure %></p>
+    <% else %>
+      <p role="status">Importing <%= pluralize(@last_batch.review.size, 'contract') %>. <%= link_to 'Check progress', contracts_path, class: 'link', data: { turbo: false } %></p>
+    <% end %>
+  <% end %>
+  <%= form_with url: contracts_path, method: :get, class: 'contract-line contract-search' do |form| %>
+    <%= form.search_field :q, value: params[:q], placeholder: 'Search contracts, people or envelope IDs', 'aria-label': 'Search signed contracts', class: 'base-input' %>
+    <% if @admin %>
+      <label><%= form.check_box :review, { checked: params[:review] == '1' }, '1', nil %> Unmatched senders</label>
+      <label><%= form.check_box :mine, { checked: params[:mine] == '1' }, '1', nil %> Mine</label>
+    <% end %>
+    <%= form.submit 'Search', class: 'btn' %>
+    <% if params[:q].present? || params[:review] || params[:mine] %>
+      <%= link_to 'Clear', contracts_path, class: 'link' %>
+    <% end %>
+  <% end %>
+  <% if @senders.present? %>
+    <details>
+      <summary>Reassign all unmatched contracts from one sender</summary>
+      <p>This covers the whole workspace, including contracts outside this page and your current search.</p>
+      <%= form_with url: reassign_contracts_path, data: { turbo: false } do |form| %>
+        <%= form.label :sender, 'Original sender' %>
+        <%= form.select :sender, @senders.map { |email, count| ["#{email} (#{count})", email] }, { prompt: 'Choose a sender' }, required: true, class: 'base-select' %>
+        <%= form.label :owner, 'New owner', for: 'sender_owner' %>
+        <%= form.select :owner, @directory.options, { prompt: 'Choose a member' }, id: 'sender_owner', required: true, class: 'base-select' %>
+        <div class="import-actions"><%= form.submit 'Review all from this sender', class: 'btn' %></div>
+      <% end %>
+    </details>
+  <% end %>
+  <% if @contracts.empty? %>
+    <p class="contract-empty">
+      <% if params[:q].present? || params[:review] || params[:mine] %>
+        No contracts match these filters.
+      <% elsif @admin %>
+        Import completed agreements to keep the signed PDFs and certificates together.
+      <% else %>
+        Signed agreements assigned to you will appear here.
+      <% end %>
+    </p>
+  <% else %>
+    <%= form_with url: reassign_contracts_path, data: { turbo: false } do %>
+      <% if @directory %>
+        <contract-selection>
+          <label><input type="checkbox"> Select this page</label>
+          <span aria-live="polite"></span>
+        </contract-selection>
+        <%= render 'owner' %>
+      <% elsif @admin %>
+        <%= render 'refresh' %>
+      <% end %>
+      <% @contracts.each do |contract| %>
+        <div class="contract-row">
+          <% if @directory %>
+            <%= check_box_tag 'contracts[]', "#{contract.id}:#{contract.updated_at.iso8601(6)}", false, 'aria-label': "Select #{contract.subject}" %>
+          <% end %>
+          <div class="contract-title">
+            <%= link_to contract.subject, contract_path(contract), class: 'font-medium hover:underline' %>
+            <small>Sent by <%= contract.sender_email.presence || 'Unknown sender' %></small>
+          </div>
+          <div class="contract-person">
+            <%= contract.owner_email %>
+            <small><%= contract.needs_review? ? 'Fallback owner' : 'Owner' %></small>
+          </div>
+          <time datetime="<%= contract.completed_at.iso8601 %>"><%= contract.completed_at.utc.strftime('%b %-d, %Y') %></time>
+        </div>
+      <% end %>
+    <% end %>
+    <%= render 'shared/pagination', pagy: @pagy %>
+  <% end %>
+</section>

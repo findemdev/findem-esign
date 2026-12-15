@@ -1,0 +1,43 @@
+<section class="contract-library contract-narrow">
+  <%= link_to 'Signed contracts', contracts_path, class: 'link' %>
+  <h1><%= @contract.subject %></h1>
+  <p>Completed <%= @contract.completed_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %> · Imported record</p>
+  <dl>
+    <dt>Owner</dt>
+    <dd><%= @contract.owner_email %><%= ' (fallback)' if @contract.needs_review? %></dd>
+    <dt>Original sender</dt>
+    <dd><%= @contract.sender_email.presence || 'Unknown sender' %></dd>
+    <dt>Envelope ID</dt>
+    <dd><%= @contract.envelope_id %></dd>
+    <dt>Signers</dt>
+    <dd class="whitespace-pre-line"><%= @contract.signers.presence || 'See the completion certificate' %></dd>
+  </dl>
+  <h2>Original files</h2>
+  <% @contract.originals_attachments.includes(:blob).each do |file| %>
+    <div class="contract-row">
+      <div class="contract-title">
+        <%= link_to file.filename.to_s, download_contract_path(@contract, file), class: 'link', data: { turbo: false } %>
+        <small><%= file.metadata['certificate'] ? 'Certificate of completion' : 'Signed document' %> · <%= number_to_human_size(file.byte_size) %></small>
+      </div>
+    </div>
+  <% end %>
+  <% if @admin %>
+    <h2>Ownership</h2>
+    <% if @directory %>
+      <%= form_with url: reassign_contracts_path, data: { turbo: false } do %>
+        <%= hidden_field_tag 'contracts[]', "#{@contract.id}:#{@contract.updated_at.iso8601(6)}" %>
+        <%= render 'owner' %>
+      <% end %>
+    <% else %>
+      <%= render 'refresh' %>
+    <% end %>
+    <% @contract.contract_assignments.order(id: :desc).each do |event| %>
+      <div class="contract-row">
+        <div class="contract-title">
+          <%= event.actor_email %> assigned this to <%= event.owner_email %>
+          <small><%= { 'matched' => 'Sender matched', 'unmatched' => 'Fallback owner', 'reassigned' => 'Manual transfer' }[event.reason] %> · <%= event.created_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %></small>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+</section>
