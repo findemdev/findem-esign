@@ -19,6 +19,8 @@ module Api
 
       return head :not_found unless blob
 
+      return head :not_found if blob.metadata['contract_archive']
+
       if FilenameUtils.dangerous_extension(blob.filename)
         Rollbar.error('Dangerous extension') if defined?(Rollbar)
 

@@ -23,6 +23,7 @@ class PreviewDocumentPageController < ActionController::API
       end
 
     return head :not_found unless attachment
+    return head :not_found if attachment.blob.metadata['contract_archive']
 
     @template = attachment.record
 

@@ -1,0 +1,110 @@
+<section class="contract-library contract-narrow">
+  <%= link_to 'Signed contracts', contracts_path, class: 'link', data: { turbo: false } %>
+  <% direct = @batch.source == 'docusign' %>
+  <% account = @batch.settings.dig('account', 'account_name') %>
+  <% pending = @counts.fetch('pending', 0) %>
+  <% total = @counts.values.sum %>
+  <h1><%= direct ? 'DocuSign import' : 'ZIP import' %></h1>
+  <% if account %>
+    <p><%= account %> · Completed from <%= @batch.settings['from'].first(10) %> through <%= @batch.settings['through'].first(10) %> UTC</p>
+  <% end %>
+  <% if @batch.failure? %>
+    <h2>Import paused</h2>
+    <p role="alert"><%= @batch.failure %></p>
+    <% @errors.each do |item| %>
+      <p><strong><%= item.details['subject'] %></strong><small><%= item.error %></small></p>
+    <% end %>
+    <% if @directory.blank? %>
+      <%= render 'contracts/refresh' %>
+    <% elsif direct && @batch.connection.blank? %>
+      <%= button_to 'Reconnect DocuSign', connect_contract_wizards_path, params: { batch_id: @batch.id }, class: 'btn btn-neutral', form: { data: { turbo: false } } %>
+    <% else %>
+      <%= button_to 'Retry unfinished envelopes', resume_contract_wizard_path(@batch), class: 'btn btn-neutral', form: { data: { turbo: false } } %>
+    <% end %>
+  <% elsif @batch.running? %>
+    <% scanning = @batch.phase == 'scanning' %>
+    <% completed = scanning ? @batch.cursor : total - pending %>
+    <% expected = scanning ? @batch.settings['total'] : total %>
+    <contract-progress role="status" class="contract-source">
+      <h2><%= scanning ? 'Checking completed envelopes' : 'Importing signed contracts' %></h2>
+      <%= tag.progress value: (completed if expected.to_i.positive?), max: expected.presence, aria: { label: 'Envelopes processed' } %>
+      <p><%= number_with_delimiter(completed) %> <%= "of #{number_with_delimiter(expected)}" if expected %> processed</p>
+      <% if @batch.retry_at&.future? %>
+        <p>Waiting to retry automatically at <%= @batch.retry_at.utc.strftime('%H:%M UTC') %>.</p>
+      <% end %>
+      <small>You can close this tab. Return to Signed contracts to <%= scanning ? 'review owners' : 'check progress' %>.</small>
+    </contract-progress>
+    <%= link_to 'Refresh progress', contract_wizard_path(@batch), class: 'link', data: { turbo: false } %>
+  <% elsif @batch.phase == 'uploading' %>
+    <p><%= number_to_human_size(@batch.received) %> of <%= number_to_human_size(@batch.settings['size']) %> uploaded. Choose the same ZIP and fallback owner to resume.</p>
+    <% if @directory %>
+      <%= link_to 'Resume upload', new_contract_path, class: 'btn btn-neutral', data: { turbo: false } %>
+    <% else %>
+      <%= render 'contracts/refresh' %>
+    <% end %>
+  <% elsif @batch.phase == 'starting' %>
+    <p>Waiting for DocuSign. If you closed the sign-in window, discard this connection and start again.</p>
+  <% elsif @batch.phase == 'done' %>
+    <h2>Import complete</h2>
+    <p>Originals are available in Signed contracts. Filter by “Unmatched senders” to reassign unmatched contracts.</p>
+    <%= link_to 'View signed contracts', contracts_path, class: 'btn btn-neutral' %>
+  <% elsif @directory.blank? %>
+    <p>Refresh the Studio member list, then reopen this import from Signed contracts.</p>
+    <%= render 'contracts/refresh' %>
+  <% elsif @batch.phase == 'choose' %>
+    <h2>Choose your account</h2>
+    <p>Use an account that can see all the contracts you need. Only completed envelopes visible to the connected user will be included.</p>
+    <%= form_with url: choose_contract_wizard_path(@batch), data: { turbo: false } do |form| %>
+      <%= form.label :account_id, 'DocuSign account' %>
+      <% accounts = @batch.settings.fetch('accounts').map { |a| ["#{a['account_name']} (#{a['account_id']})", a['account_id']] } %>
+      <%= form.select :account_id, accounts, { selected: (accounts.first.last if accounts.one?), prompt: ('Choose a DocuSign account' unless accounts.one?) }, class: 'base-select', required: true %>
+      <small>Findem Sign won’t change your DocuSign account or email signers.</small>
+      <%= form.label :from, 'Completed on or after (UTC)' %>
+      <%= form.date_field :from, value: '2000-01-01', max: Time.current.utc.to_date, required: true, class: 'base-input mb-4' %>
+      <%= render 'fallback', form: form %>
+      <%= form.submit 'Find completed envelopes', class: 'btn btn-neutral' %>
+    <% end %>
+  <% elsif @batch.phase == 'review' %>
+    <h2>Review owners</h2>
+    <p><%= number_with_delimiter(pending) %> new · <%= number_with_delimiter(@counts.fetch('duplicate', 0)) %> already in Signed contracts</p>
+    <% if pending.positive? %>
+      <details class="change-fallback">
+        <summary>Fallback owner · <%= @directory.members[@fallback] || 'Select owner' %></summary>
+        <%= form_with url: change_fallback_contract_wizard_path(@batch), data: { turbo: false } do |form| %>
+          <%= render 'fallback', form: form %>
+          <%= form.submit 'Update fallback owner', class: 'btn' %>
+        <% end %>
+      </details>
+    <% else %>
+      <p>There are no new contracts in this selection.</p>
+    <% end %>
+    <% if @plan %>
+      <p><%= link_to 'Review every envelope and owner (CSV)', report_contract_wizard_path(@batch), class: 'link', data: { turbo: false } %></p>
+      <% unmatched, matched = @plan.partition { |_sender, assignment| assignment['reason'] == 'unmatched' } %>
+      <% if unmatched.any? %>
+        <h2><%= pluralize(unmatched.sum { |_, assignment| assignment['count'] }, 'contract') %> for the fallback owner</h2>
+        <%= render 'owners', rows: unmatched %>
+      <% end %>
+      <% if matched.any? %>
+        <details>
+          <summary><%= pluralize(matched.size, 'sender') %> matched by email</summary>
+          <%= render 'owners', rows: matched %>
+        </details>
+      <% end %>
+      <%= button_to pending.positive? ? "Import #{pluralize(pending, 'contract')}" : 'Finish review', approve_contract_wizard_path(@batch), params: { stamp: @stamp }, class: 'btn btn-neutral', form: { data: { turbo: false } } %>
+    <% else %>
+      <p>The previous fallback owner is unavailable. Choose another member to continue.</p>
+    <% end %>
+  <% end %>
+  <% if @batch.queued_at? || @batch.failure? %>
+    <h2>Import report</h2>
+    <p><%= @counts.fetch('imported', 0) %> imported · <%= @counts.fetch('duplicate', 0) %> duplicates skipped · <%= @counts.fetch('failed', 0) %> failed · <%= pending %> remaining</p>
+    <%= link_to 'Download report (CSV)', report_contract_wizard_path(@batch), class: 'link', data: { turbo: false } %>
+  <% end %>
+  <% unless @batch.running? || @batch.confirmed_at? %>
+    <div class="import-actions">
+      <%= button_to 'Discard unfinished import', contract_wizard_path(@batch), method: :delete, class: 'link', form: { data: { turbo: false } } %>
+      <small>Unfinished imports expire after 24 hours of inactivity. Imported contracts are kept.</small>
+    </div>
+  <% end %>
+</section>

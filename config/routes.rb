@@ -31,6 +31,7 @@ Rails.application.routes.draw do
     resource :user, only: %i[show]
     namespace :platform do
       resources :accounts, only: %i[create]
+      resource :contract_directory, only: :create
     end
     resources :attachments, only: %i[create]
     resources :submitter_email_clicks, only: %i[create]
@@ -65,6 +66,31 @@ Rails.application.routes.draw do
   resources :user_configs, only: %i[create]
   resources :encrypted_user_configs, only: %i[destroy]
   resources :timestamp_server, only: %i[create] unless Docuseal.multitenant?
+  resources :contract_wizards, path: 'contracts/imports', only: %i[show destroy] do
+    collection do
+      post :connect
+      get :callback
+      post :upload
+    end
+    member do
+      post :part
+      post :choose
+      post :change_fallback
+      post :approve
+      post :resume
+      get :report
+    end
+  end
+  resources :contracts, only: %i[index show new] do
+    get 'files/:attachment_id', on: :member, action: :download, as: :download
+    collection do
+      get :sample
+      post :preview
+      post :confirm
+      post :cancel
+      post :reassign
+    end
+  end
   resources :dashboard, only: %i[index]
   resources :search, only: %i[index]
   resources :setup, only: %i[index create]

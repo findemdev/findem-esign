@@ -1,0 +1,39 @@
+<section class="contract-library contract-narrow">
+  <%= link_to 'Signed contracts', contracts_path, class: 'link' %>
+  <h1>Import signed contracts</h1>
+  <p>Each completed envelope becomes one read-only record. Findem Sign keeps the original files and never contacts signers.</p>
+  <% if ContractArchive::Docusign.enabled? %>
+    <div class="contract-source">
+      <h2>Import from DocuSign</h2>
+      <p>Choose an account, review owners, then import in the background. Findem Sign retrieves the signed PDFs and certificates for you.</p>
+      <%= button_to 'Connect DocuSign', connect_contract_wizards_path, params: { fallback: @fallback }, form: { data: { turbo: false } }, class: 'btn btn-neutral' %>
+    </div>
+    <h2>Or upload an export</h2>
+  <% else %>
+    <p>Direct DocuSign connection needs setup. You can import a single ZIP now.</p>
+  <% end %>
+  <contract-upload data-start="<%= upload_contract_wizards_path %>" data-chunk="<%= ContractArchive::Upload::CHUNK %>">
+    <%= form_with url: preview_contracts_path, multipart: true, data: { turbo: false } do |form| %>
+      <div class="contract-upload">
+        <%= form.label :archive, 'Choose your export ZIP', class: 'font-medium' %>
+        <%= form.file_field :archive, accept: '.zip', required: true %>
+        <small>One ZIP · Up to 50,000 envelopes and 20 GB expanded · 100 MB per envelope</small>
+      </div>
+      <details>
+        <summary>How to prepare the ZIP</summary>
+        <p>Put <strong>index.csv</strong> at the top level. Include the envelope ID, subject, completed status, sender email and completion time with its zone, such as 2026-12-01T16:30:00Z. Include signer details in the signers column.</p>
+        <p>Use one folder per envelope ID, with its signed PDFs and <strong>Summary.pdf</strong> or <strong>Certificate.pdf</strong>. Or provide relative document and certificate paths in the CSV, repeating the envelope row for each document.</p>
+        <%= link_to 'Download the CSV template', sample_contracts_path, class: 'link', data: { turbo: false } %>
+      </details>
+      <%= form.label :fallback, 'When the sender has no unique match', class: 'font-medium' %>
+      <%= form.select :fallback, @directory.options, { selected: @fallback, include_blank: 'Choose the fallback owner' }, class: 'base-select', required: true %>
+      <small>We match the sender’s email to an active Studio member. This person receives unmatched contracts, even when another admin uploads them. The first completed import sets the default.</small>
+      <div class="contract-line">
+        <progress hidden aria-label="Uploading ZIP"></progress>
+        <span role="status"></span>
+        <%= form.submit 'Preview import', class: 'btn btn-neutral' %>
+        <%= link_to 'Cancel', contracts_path, class: 'link' %>
+      </div>
+    <% end %>
+  </contract-upload>
+</section>

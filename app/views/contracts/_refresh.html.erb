@@ -1,0 +1,5 @@
+<% if (refresh = PlatformEntry.url_for(contracts_path)) %>
+  <%= link_to 'Refresh Studio members to reassign contracts', refresh, class: 'link', data: { turbo: false } %>
+<% else %>
+  <p>Open Signed contracts through Studio to refresh workspace members.</p>
+<% end %>
