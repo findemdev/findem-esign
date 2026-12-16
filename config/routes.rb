@@ -225,6 +225,12 @@ Rails.application.routes.draw do
   resources :settings, only: %i[index]
 
   scope '/settings', as: :settings do
+    resource :signing, only: %i[show update], controller: 'signing_settings' do
+      patch :logo
+      patch :disclosure
+      patch :docusign
+    end
+
     unless Docuseal.multitenant?
       resources :storage, only: %i[index create], controller: 'storage_settings'
       resources :search_entries_reindex, only: %i[create]

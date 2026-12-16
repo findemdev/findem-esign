@@ -1,4 +1,7 @@
-<% if template.preferences['submitters_order'] == 'preserved' || template.submitters.any? { |s| s['order'] } || (template.submitters.size > 1 && template.fields.any? { |f| f['type'] == 'verification' }) %>
+<% if template.submitters.size > 1 && SigningSettings.ordered?(current_account) %>
+  <%= f.hidden_field :preserve_order, value: '1' %>
+  <p class="text-sm">This workspace requires recipients to sign in order.</p>
+<% elsif template.preferences['submitters_order'] == 'preserved' || template.submitters.any? { |s| s['order'] } || (template.submitters.size > 1 && template.fields.any? { |f| f['type'] == 'verification' }) %>
   <%= f.hidden_field :preserve_order, value: '1' %>
 <% elsif template.submitters.size > 1 %>
   <% account_submissions = template.submissions.where(account_id: current_account.id) %>

@@ -2,7 +2,7 @@
   <%= link_to 'Signed contracts', contracts_path, class: 'link' %>
   <h1>Import signed contracts</h1>
   <p>Each completed envelope becomes one read-only record. Findem Sign keeps the original files and never contacts signers.</p>
-  <% if ContractArchive::Docusign.enabled? %>
+  <% if ContractArchive::Docusign.enabled?(current_account) %>
     <div class="contract-source">
       <h2>Import from DocuSign</h2>
       <p>Choose an account, review owners, then import in the background. Findem Sign retrieves the signed PDFs and certificates for you.</p>
@@ -10,7 +10,11 @@
     </div>
     <h2>Or upload an export</h2>
   <% else %>
-    <p>Direct DocuSign connection needs setup. You can import a single ZIP now.</p>
+    <div class="contract-source">
+      <h2>Import from DocuSign</h2>
+      <p>Connect a production DocuSign app for this workspace, or upload an export ZIP below.</p>
+      <%= link_to 'Set up DocuSign', settings_signing_path(anchor: 'docusign'), class: 'btn btn-neutral' %>
+    </div>
   <% end %>
   <contract-upload data-start="<%= upload_contract_wizards_path %>" data-chunk="<%= ContractArchive::Upload::CHUNK %>">
     <%= form_with url: preview_contracts_path, multipart: true, data: { turbo: false } do |form| %>

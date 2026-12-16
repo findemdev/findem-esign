@@ -1,3 +1,6 @@
+<% if @signing_logo %>
+  <p><img src="<%= @signing_logo %>" alt="<%= @current_account.name %>" style="max-width: 180px; max-height: 56px"></p>
+<% end %>
 <% if @body.present? %>
   <%= render 'custom_content', content: @body, submitter: @submitter %>
   <% if !@body.match?(ReplaceEmailVariables::SUBMITTER_LINK) && !@body.match?(ReplaceEmailVariables::SUBMITTER_ID) && !@body.match?(ReplaceEmailVariables::SUBMISSION_LINK) && !@body.match?(ReplaceEmailVariables::TEMPLATE_ID) && !@submitter.submission.source.in?(%w[api embed]) %>

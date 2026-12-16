@@ -9,6 +9,7 @@ module Submissions
     # rubocop:disable Metrics
     def call(template:, user:, submissions_attrs:, source:, submitters_order:, params: {}, with_template: true,
              new_fields: nil)
+      submitters_order = 'preserved' if source.to_s.in?(%w[invite bulk]) && SigningSettings.ordered?(user.account)
       preferences = Submitters.normalize_preferences(user.account, user, params)
 
       submissions = Array.wrap(submissions_attrs).filter_map do |attrs|

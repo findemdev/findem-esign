@@ -1,3 +1,5 @@
 <div class="flex mt-4">
-  <%= render 'submit_form/docuseal_logo' %>
+  <%= render 'shared/signing_logo', account: @submitter.submission.account do %>
+    <%= render 'submit_form/docuseal_logo' %>
+  <% end %>
 </div>

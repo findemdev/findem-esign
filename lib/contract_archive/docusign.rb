@@ -20,23 +20,23 @@ module ContractArchive
     ID = /\A[a-zA-Z0-9_-]{1,120}\z/
     PAGE = 100
 
-    def self.enabled?
-      %w[DOCUSIGN_CLIENT_ID DOCUSIGN_CLIENT_SECRET DOCUSIGN_REDIRECT_URI].all? { |key| ENV[key].present? }
+    def self.enabled?(account)
+      DocusignApp.configured?(account)
     end
 
     def initialize(batch)
       @batch = batch
-      @auth = ENV['DOCUSIGN_SANDBOX'] == 'true' ? 'https://account-d.docusign.com' : 'https://account.docusign.com'
+      @app = DocusignApp.new(batch.account)
+      @auth = @app.auth
+      raise Reconnect if batch.connection? && batch.credentials['revision'] != @app.revision
     end
 
     def authorize(state)
-      raise Invalid, 'The DocuSign connection is unavailable.' unless self.class.enabled?
-
       verifier = SecureRandom.urlsafe_base64(48)
       challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(verifier), padding: false)
-      @batch.update!(connection: { verifier: }.to_json)
-      query = { response_type: 'code', scope: 'signature', state:, client_id: ENV.fetch('DOCUSIGN_CLIENT_ID'),
-                redirect_uri: ENV.fetch('DOCUSIGN_REDIRECT_URI'),
+      @batch.update!(connection: { verifier:, revision: @app.revision }.to_json)
+      query = { response_type: 'code', scope: 'signature', state:, client_id: @app.id,
+                redirect_uri: @app.redirect_uri,
                 code_challenge: challenge, code_challenge_method: 'S256' }
       "#{@auth}/oauth/auth?#{URI.encode_www_form(query)}"
     end
@@ -45,7 +45,7 @@ module ContractArchive
       raise Reconnect if code.blank?
 
       exchange(grant_type: 'authorization_code', code:, code_verifier: @batch.credentials.fetch('verifier'),
-               redirect_uri: ENV.fetch('DOCUSIGN_REDIRECT_URI'))
+               redirect_uri: @app.redirect_uri)
       profile = json(get(URI("#{@auth}/oauth/userinfo")))
       accounts = profile.fetch('accounts').filter_map do |account|
         next unless account['account_id'].to_s.match?(ID) && valid_origin?(account['base_uri'])
@@ -97,12 +97,13 @@ module ContractArchive
 
     def exchange(form)
       request = Net::HTTP::Post.new(URI("#{@auth}/oauth/token"))
-      request.basic_auth(ENV.fetch('DOCUSIGN_CLIENT_ID'), ENV.fetch('DOCUSIGN_CLIENT_SECRET'))
+      @app.authenticate(request)
       request.set_form_data(form)
       result = json(execute(request))
       raise Reconnect if result['access_token'].blank?
 
       fields = result.slice('access_token', 'refresh_token')
+      fields['revision'] = @app.revision
       fields['refresh_token'] ||= form[:refresh_token]
       fields['expires'] = Time.current.to_i + result.fetch('expires_in', 3600).to_i
       @batch.update!(connection: fields.to_json)

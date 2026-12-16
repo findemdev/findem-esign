@@ -5,6 +5,9 @@
     <p class="text-3xl md:text-4xl font-bold mb-4">
       <%= t('email_templates') %>
     </p>
+    <% if true_user == current_user && can?(:manage, :signing_settings) %>
+      <%= link_to 'Manage company logo and signing rules', settings_signing_path, class: 'link block mb-4' %>
+    <% end %>
     <div class="space-y-4">
       <%= render 'signature_request_email_form' %>
       <%= render 'documents_copy_email_form' %>

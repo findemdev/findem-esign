@@ -33,7 +33,7 @@ module Submitters
       prefill_signature = find_safe_value(configs, AccountConfig::FORM_PREFILL_SIGNATURE_KEY) != false
       reuse_signature = find_safe_value(configs, AccountConfig::REUSE_SIGNATURE_KEY) != false
       with_decline = find_safe_value(configs, AccountConfig::ALLOW_TO_DECLINE_KEY) != false
-      with_delegate = find_safe_value(configs, AccountConfig::ALLOW_TO_DELEGATE_KEY) == true
+      with_delegate = delegation_enabled?(configs, submitter)
       with_partial_download = find_safe_value(configs, AccountConfig::ALLOW_TO_PARTIAL_DOWNLOAD_KEY) != false
       with_signature_id = find_safe_value(configs, AccountConfig::WITH_SIGNATURE_ID) == true
       require_signing_reason = find_safe_value(configs, AccountConfig::REQUIRE_SIGNING_REASON_KEY) == true
@@ -58,6 +58,11 @@ module Submitters
       end
 
       attrs
+    end
+
+    def delegation_enabled?(configs, submitter)
+      find_safe_value(configs, AccountConfig::ALLOW_TO_DELEGATE_KEY) == true &&
+        SigningSettings.delegatable?(submitter.submission)
     end
 
     def find_safe_value(configs, key)

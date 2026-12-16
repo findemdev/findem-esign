@@ -10,6 +10,8 @@ class SubmitterMailer < ApplicationMailer
     @current_account = submitter.submission.account
     @submitter = submitter
 
+    attach_signing_logo
+
     if submitter.preferences['email_message_uuid']
       @email_message = submitter.account.email_messages.find_by(uuid: submitter.preferences['email_message_uuid'])
     end
@@ -200,6 +202,14 @@ class SubmitterMailer < ApplicationMailer
   end
 
   private
+
+  def attach_signing_logo
+    logo = SigningSettings.new(@current_account).value(SigningSettings::LOGO)
+    return unless logo
+
+    attachments.inline['logo.png'] = { mime_type: 'image/png', content: Base64.strict_decode64(logo) }
+    @signing_logo = attachments['logo.png'].url
+  end
 
   def build_submitter_reply_to(submitter, email_config: nil, documents_copy_email: nil)
     reply_to = submitter.preferences['reply_to'].presence

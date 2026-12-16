@@ -6,6 +6,7 @@ class Ability
   def initialize(user)
     if user.platform_subject? && user.account&.external_id? && !user.archived_at? && !user.stands_for_tenant?
       if user.role == User::ADMIN_ROLE
+        can :manage, :signing_settings
         can :manage, ImportedContract, account_id: user.account_id
       elsif user.role == User::MEMBER_ROLE
         can :read, ImportedContract, account_id: user.account_id, owner_subject: user.platform_subject

@@ -1,0 +1,31 @@
+<section id="docusign" class="border-t border-base-300 pt-6 space-y-3">
+  <h2 class="text-2xl font-bold">DocuSign import</h2>
+  <% if @configured %>
+    <p>App configured. Sign in to DocuSign to choose an account and review completed contracts before importing.</p>
+    <%= link_to 'Go to import wizard', @import_url, class: 'btn btn-neutral', data: { turbo: false } %>
+  <% end %>
+  <% if ContractArchive::DocusignApp.managed? %>
+    <p class="text-sm">Your server administrator manages this app.</p>
+  <% else %>
+    <%= tag.details(open: !@configured) do %>
+      <summary class="font-semibold cursor-pointer"><%= @configured ? 'Replace or remove app' : 'Set up a production app' %></summary>
+      <p class="text-sm mt-3">In DocuSign Apps and Keys, <%= link_to 'configure a production app', 'https://developers.docusign.com/platform/configure-app', class: 'link', target: '_blank', rel: 'noopener noreferrer' %> for confidential authorization code grant with PKCE. Register this redirect URI exactly.</p>
+      <code class="block bg-base-200 rounded-lg p-3 my-3 break-all text-sm"><%= ContractArchive::DocusignApp.callback %></code>
+      <p class="text-sm">Enter the app credentials here. Sign encrypts them for this workspace and never displays the saved secret. Use a DocuSign login with access to all the envelopes you need.</p>
+      <% if @configured %>
+        <p class="text-sm mt-2 font-semibold">Changing the app interrupts ongoing imports. Reconnect to resume.</p>
+      <% end %>
+      <%= form_with url: docusign_settings_signing_path, method: :patch, class: 'space-y-3 mt-3', data: { turbo: false } do |f| %>
+        <%= f.hidden_field :workspace, value: current_account.uuid %>
+        <%= f.label :docusign_id, 'Integration key', class: 'block font-medium' %>
+        <%= f.text_field :docusign_id, required: true, maxlength: 120, autocomplete: 'off', class: 'base-input w-full' %>
+        <%= f.label :docusign_secret, 'Secret key', class: 'block font-medium' %>
+        <%= f.password_field :docusign_secret, required: true, maxlength: 512, autocomplete: 'new-password', class: 'base-input w-full' %>
+        <%= f.submit @configured ? 'Replace app' : 'Save DocuSign app', class: 'btn btn-neutral' %>
+      <% end %>
+      <% if @configured %>
+        <%= button_to 'Remove app', docusign_settings_signing_path, params: { workspace: current_account.uuid, remove: 1 }, method: :patch, form: { data: { turbo_confirm: 'Remove the app and interrupt active imports?' } }, class: 'link text-sm mt-3' %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>
