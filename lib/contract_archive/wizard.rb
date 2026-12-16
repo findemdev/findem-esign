@@ -15,10 +15,25 @@ module ContractArchive
 
       totals = @batch.items.where(result: 'pending').group(:sender_email).count
       totals.sort_by { |sender, _| sender.to_s }.to_h do |sender, count|
-        match = @directory.match(sender)
-        owner = match || @batch.fallback_subject
-        [sender.to_s, { 'owner' => owner, 'email' => @directory.members.fetch(owner), 'count' => count,
-                        'reason' => match ? 'matched' : 'unmatched' }]
+        [sender.to_s, resolve_owner(sender).merge('count' => count)]
+      end
+    end
+
+    def map_sender!(sender, subject, tenant, reset: false)
+      @batch.with_lock do
+        raise Invalid, 'This review is closed.' unless @batch.phase == 'review'
+        raise Invalid, 'Refresh your Sign super admin access.' unless @directory&.source_name
+        unless sender.is_a?(String) && sender.present? && @batch.items.exists?(result: 'pending', sender_email: sender)
+          raise Invalid, 'Choose a sender in this preview.'
+        end
+
+        overrides = @batch.settings.fetch('sender_owners', {}).dup
+        if reset
+          overrides.delete(sender)
+        else
+          overrides[sender] = @directory.owner!(subject, tenant)
+        end
+        @batch.update!(settings: @batch.settings.merge('sender_owners' => overrides))
       end
     end
 
@@ -57,12 +72,26 @@ module ContractArchive
 
     private
 
+    def resolve_owner(sender)
+      target = @batch.settings.dig('sender_owners', sender.to_s)
+      if target
+        unless @directory.source_name && @directory.owner!(target['owner'], target['tenant']) == target
+          raise Invalid, 'An assignment changed. Review the sender again.'
+        end
+
+        return target.merge('reason' => 'manual')
+      end
+
+      match = @directory.match(sender)
+      @directory.owner!(match || @batch.fallback_subject).merge('reason' => match ? 'matched' : 'unmatched')
+    end
+
     def owners_changed?
       return true unless @directory&.members&.key?(@batch.fallback_subject)
 
       plan.any? do |sender, mapping|
         previous = @batch.review.fetch(sender)
-        previous.slice('owner', 'email', 'reason') != mapping.slice('owner', 'email', 'reason')
+        previous.except('count') != mapping.except('count')
       end
     end
   end

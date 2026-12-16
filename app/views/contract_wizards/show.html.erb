@@ -78,9 +78,18 @@
     <% else %>
       <p>There are no new contracts in this selection.</p>
     <% end %>
+    <% if @senders.present? %>
+      <%= render 'sender_assignment' %>
+    <% end %>
     <% if @plan %>
       <p><%= link_to 'Review every envelope and owner (CSV)', report_contract_wizard_path(@batch), class: 'link', data: { turbo: false } %></p>
-      <% unmatched, matched = @plan.partition { |_sender, assignment| assignment['reason'] == 'unmatched' } %>
+      <% manual, automatic = @plan.partition { |_sender, assignment| assignment['reason'] == 'manual' } %>
+      <% if manual.any? %>
+        <h2>Assignments for this import</h2>
+        <p>The originals stay here. Each selected member will be able to download their assigned contracts after import.</p>
+        <%= render 'owners', rows: manual, show_all: true %>
+      <% end %>
+      <% unmatched, matched = automatic.partition { |_sender, assignment| assignment['reason'] == 'unmatched' } %>
       <% if unmatched.any? %>
         <h2><%= pluralize(unmatched.sum { |_, assignment| assignment['count'] }, 'contract') %> for the fallback owner</h2>
         <%= render 'owners', rows: unmatched %>
@@ -92,6 +101,8 @@
         </details>
       <% end %>
       <%= button_to pending.positive? ? "Import #{pluralize(pending, 'contract')}" : 'Finish review', approve_contract_wizard_path(@batch), params: { stamp: @stamp }, class: 'btn btn-neutral', form: { data: { turbo: false } } %>
+    <% elsif @senders %>
+      <p>Review or reset the changed assignment before importing.</p>
     <% else %>
       <p>The previous fallback owner is unavailable. Choose another member to continue.</p>
     <% end %>

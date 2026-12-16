@@ -1,14 +1,17 @@
 <section class="contract-library contract-narrow">
-  <h1>Transfer <%= pluralize(@total || @records.size, 'contract') %> to <%= @email %>?</h1>
+  <h1>Transfer <%= pluralize(@total || @records.size, 'contract') %> to <%= @email %><%= " in #{@destination}" if @destination %>?</h1>
   <% if @sender %>
     <p>This transfers all unmatched contracts from <strong><%= @sender %></strong> across the workspace. Showing <%= @records.size %> of <%= @total %> below.</p>
   <% end %>
-  <p>The new owner can download all original files. Previous owners lose access unless they are workspace administrators.</p>
+  <% if @destination %>
+    <p>The originals stay in <strong><%= @directory.source_name %></strong>. Only the selected member in <strong><%= @destination %></strong> will gain access.</p>
+  <% end %>
+  <p>The new owner can download the signed files and certificates. Previous owners lose access unless they administer the source workspace.</p>
   <% @records.each do |record| %>
     <div class="contract-row">
       <div class="contract-title">
         <strong><%= record.subject %></strong>
-        <small>From <%= record.owner_email %> · <%= record.envelope_id %></small>
+        <small>From <%= record.owner_email %><%= " in #{record.owner_org_name}" if record.owner_tenant? %> · <%= record.envelope_id %></small>
       </div>
     </div>
   <% end %>

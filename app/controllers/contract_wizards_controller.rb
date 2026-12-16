@@ -5,7 +5,7 @@ require 'csv'
 class ContractWizardsController < ContractsController
   before_action { authorize!(:manage, ImportedContract) }
   before_action :load_batch, except: %i[connect callback upload]
-  before_action :require_directory!, only: %i[connect upload choose change_fallback approve resume]
+  before_action :require_directory!, only: %i[connect upload choose change_fallback map_sender approve resume]
   before_action :no_referrer
 
   rescue_from ContractArchive::Invalid do |error|
@@ -98,12 +98,25 @@ class ContractWizardsController < ContractsController
     @fallback = @batch.fallback_subject
     if @batch.phase == 'review' && @directory&.members&.key?(@fallback)
       wizard = ContractArchive::Wizard.new(@batch, @directory)
+      if @directory.source_name
+        @senders = @batch.items.where(result: 'pending').where.not(sender_email: nil).group(:sender_email).count.sort
+      end
       @plan = wizard.plan
       @stamp = wizard.stamp(@plan)
     end
     @errors = @batch.items.where(result: 'failed').limit(10)
   rescue ContractArchive::Invalid => e
-    redirect_to contracts_path, alert: e.message
+    if @senders
+      flash.now[:alert] = e.message
+    else
+      redirect_to contracts_path, alert: e.message
+    end
+  end
+
+  def map_sender
+    wizard = ContractArchive::Wizard.new(@batch, @directory)
+    wizard.map_sender!(params[:sender], params[:owner], params[:owner_tenant], reset: params[:reset] == '1')
+    redirect_to contract_wizard_path(@batch), notice: 'Preview updated. No contracts were imported.', status: :see_other
   end
 
   def change_fallback
@@ -143,7 +156,7 @@ class ContractWizardsController < ContractsController
              @batch.review
            end
     csv = CSV.generate do |out|
-      out << %w[envelope_id subject sender_email result owner_email assignment error]
+      out << %w[envelope_id subject sender_email result owner_email assignment error owner_organization]
       @batch.items.find_in_batches(batch_size: 500) do |items|
         records = ImportedContract.where(account_id: current_account.id, envelope_id: items.pluck(:envelope_id))
                                   .index_by(&:envelope_id)
@@ -167,7 +180,8 @@ class ContractWizardsController < ContractsController
       email = mapping&.fetch('email')
       reason = mapping&.fetch('reason')
     end
-    [item.envelope_id, item.details['subject'], item.sender_email, item.result, email, reason, item.error]
+    org = record ? record.owner_org_name : mapping&.fetch('org_name', nil)
+    [item.envelope_id, item.details['subject'], item.sender_email, item.result, email, reason, item.error, org]
   end
 
   def owned
@@ -179,7 +193,8 @@ class ContractWizardsController < ContractsController
   end
 
   def no_referrer
-    response.headers['Referrer-Policy'] = 'no-referrer'
+    # The wizard posts forms back to Sign. Suppressing the same-origin Origin header fails Rails CSRF checks.
+    response.headers['Referrer-Policy'] = action_name == 'show' ? 'same-origin' : 'no-referrer'
   end
 
   def fallback

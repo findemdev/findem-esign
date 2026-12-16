@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -170,6 +170,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_170000) do
     t.string "reason", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "owner_tenant"
+    t.string "owner_org_name"
     t.index ["imported_contract_id"], name: "index_contract_assignments_on_imported_contract_id"
   end
 
@@ -321,10 +323,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_170000) do
     t.string "source_digest", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "owner_tenant"
+    t.string "owner_org_name"
     t.index ["account_id", "envelope_id"], name: "index_imported_contracts_on_account_id_and_envelope_id", unique: true
     t.index ["account_id", "owner_subject", "completed_at"], name: "index_imported_contracts_by_owner"
     t.index ["account_id"], name: "index_imported_contracts_on_account_id"
     t.index ["contract_import_id"], name: "index_imported_contracts_on_contract_import_id"
+    t.index ["owner_tenant", "owner_subject", "completed_at"], name: "imported_contracts_by_external_owner", where: "(owner_tenant IS NOT NULL)"
   end
 
   create_table "lock_events", force: :cascade do |t|

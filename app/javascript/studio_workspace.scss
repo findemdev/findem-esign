@@ -202,6 +202,10 @@ $studio-fields: '[class~="input-bordered"], [class~="select-bordered"], [class~=
     .contract-search input[type="search"] { flex: 1 1 250px; }
     contract-selection { display: flex; align-items: center; gap: 20px; }
     contract-selection span { color: var(--studio-body); font-size: 13px; }
+    contract-destination.contract-line { margin: 0; flex: 1 1 380px; align-items: flex-end; }
+    contract-destination label { display: grid; min-width: 0; flex: 1 1 190px; font-weight: 500; }
+    contract-destination select { width: 100%; min-width: 0; font-weight: 400; }
+    details contract-destination.contract-line { margin-top: 12px; }
     .contract-owner { margin: 12px 0 20px; }
     > a + h1 { margin-top: 10px; }
     .contract-owner select { flex: 0 1 320px; min-width: 0; }

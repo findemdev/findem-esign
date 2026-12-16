@@ -76,6 +76,7 @@ Rails.application.routes.draw do
       post :part
       post :choose
       post :change_fallback
+      post :map_sender
       post :approve
       post :resume
       get :report

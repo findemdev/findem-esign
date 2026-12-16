@@ -44,6 +44,7 @@ import SearchInput from './elements/search_input'
 import ToggleAttribute from './elements/toggle_attribute'
 import LinkedInput from './elements/linked_input'
 import CheckboxGroup from './elements/checkbox_group'
+import ContractDestination from './elements/contract_destination'
 import ContractSelection from './elements/contract_selection'
 import { ContractUpload, ContractProgress } from './elements/contract_upload'
 import MaskedInput from './elements/masked_input'
@@ -174,6 +175,7 @@ safeRegisterElement('toggle-attribute', ToggleAttribute)
 safeRegisterElement('linked-input', LinkedInput)
 safeRegisterElement('checkbox-group', CheckboxGroup)
 safeRegisterElement('contract-selection', ContractSelection)
+safeRegisterElement('contract-destination', ContractDestination)
 safeRegisterElement('contract-upload', ContractUpload)
 safeRegisterElement('contract-progress', ContractProgress)
 safeRegisterElement('masked-input', MaskedInput)

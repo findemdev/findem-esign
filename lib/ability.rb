@@ -9,7 +9,13 @@ class Ability
         can :manage, :signing_settings
         can :manage, ImportedContract, account_id: user.account_id
       elsif user.role == User::MEMBER_ROLE
-        can :read, ImportedContract, account_id: user.account_id, owner_subject: user.platform_subject
+        can :read, ImportedContract, account_id: user.account_id, owner_tenant: nil,
+                                     owner_subject: user.platform_subject
+      end
+      # The nominated member alone can read an incoming contract, even if their org has other admins.
+      if user.role.in?([User::ADMIN_ROLE, User::MEMBER_ROLE]) && !user.account.archived_at?
+        can :read, ImportedContract, owner_tenant: user.account.external_id,
+                                     owner_subject: user.platform_subject, owner_email: user.email
       end
     end
 

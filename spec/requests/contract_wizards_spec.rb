@@ -83,6 +83,7 @@ describe 'Signed contract import wizard' do
     accounts = [{ account_id: 'acme', account_name: 'Acme', base_uri: 'https://na.docusign.net' }]
     stub_request(:get, "#{auth}/userinfo").to_return(body: { accounts: }.to_json)
     get callback_contract_wizards_path, params: { state: query['state'], code: SecureRandom.hex(32) }
+    expect(response.headers['Referrer-Policy']).to eq('no-referrer')
     expect(batch.reload.phase).to eq('choose')
     expect(token).to have_been_requested.twice
     patch docusign_settings_signing_path, params: { workspace:, docusign_id: id, docusign_secret: SecureRandom.hex(32) }
@@ -119,9 +120,11 @@ describe 'Signed contract import wizard' do
     stub_request(:post, "#{auth}/token").to_return(body: keys.to_json)
     stub_request(:get, "#{auth}/userinfo").to_return(body: { accounts: }.to_json)
     get '/contracts/imports/callback', params: { state:, code: SecureRandom.hex(32) }
+    expect(response.headers['Referrer-Policy']).to eq('no-referrer')
     expect(batch.reload.phase).to eq('choose')
     expect(batch.connection_before_type_cast.include?(keys[:access_token])).to be(false)
     follow_redirect!
+    expect(response.headers['Referrer-Policy']).to eq('same-origin')
     expect(response.body).to include('Acme')
     expect(response.body).not_to include('Invalid (bad)')
     post "#{url}/choose", params: { account_id: 'acme', from: '2000-01-01', fallback: 'importer' }
@@ -291,6 +294,36 @@ describe 'Signed contract import wizard' do
     expect(response).to redirect_to('/')
     get "#{url}/report"
     expect(response).to redirect_to('/')
+  end
+
+  it 'lets the super admin stage, reset and review one cross-org sender without granting early access' do
+    org = { 'tenant' => 'other', 'name' => 'Legal', 'members' => [{ 'sub' => 'lee', 'email' => 'lee@example.test' }] }
+    managed = ContractArchive::Directory.new([{ 'sub' => 'importer', 'email' => admin.email }],
+                                             assignments: { 'source' => 'Sales', 'orgs' => [org] })
+    allow(ContractArchive::Directory).to receive(:for).and_return(managed)
+    ContractArchive::Upload.single(admin, 'importer', file(archive(2)))
+    step
+    original = review
+    expect(response.body).to include('Assign a sender', 'Legal')
+    mapping = { sender: 'former@example.test', owner_tenant: 'other', owner: 'lee' }
+    post "#{url}/map_sender", params: mapping
+    expect(review).not_to eq(original)
+    expect(response.body).to include('lee@example.test', 'Legal')
+    post "#{url}/approve", params: { stamp: original }
+    expect(batch.reload.phase).to eq('review')
+    post "#{url}/map_sender", params: { sender: mapping[:sender], reset: '1' }
+    expect(review).to eq(original)
+    post "#{url}/map_sender", params: mapping
+    stamp = review
+    allow(ContractArchive::Directory).to receive(:for).and_return(directory)
+    post "#{url}/approve", params: { stamp: }
+    expect(batch.reload.phase).to eq('review')
+    expect(ImportedContract.count).to eq(0)
+    allow(ContractArchive::Directory).to receive(:for).and_return(managed)
+    post "#{url}/approve", params: { stamp: }
+    step
+    expect(ImportedContract.where(owner_tenant: 'other', owner_subject: 'lee').count).to eq(2)
+    expect(ContractAssignment.where(owner_org_name: 'Legal', reason: 'manual').count).to eq(2)
   end
 
   it 'imports a single export of a thousand envelopes in automatic batches' do

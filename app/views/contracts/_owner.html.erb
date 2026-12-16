@@ -1,5 +1,5 @@
 <div class="contract-line contract-owner">
-  <%= select_tag 'owner', options_for_select(@directory.options), prompt: 'Choose a new owner', required: true, 'aria-label': 'New owner', class: 'base-select' %>
+  <%= render 'contracts/destination' %>
   <button type="submit" class="btn">Review transfer</button>
   <% if (refresh = PlatformEntry.url_for(contracts_path)) %>
     <%= link_to 'Refresh members', refresh, class: 'link', data: { turbo: false } %>
