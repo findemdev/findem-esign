@@ -1,0 +1,45 @@
+<section id="disclosure" class="border-t border-base-300 pt-6 space-y-3">
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="text-2xl font-bold">Electronic records disclosure</h2>
+    <span class="badge <%= @active ? 'badge-success' : 'badge-neutral' %>"><%= @active ? 'On' : 'Off' %></span>
+  </div>
+  <% if @active %>
+    <p>Signers must accept version <strong class="break-all"><%= @active['version'] %></strong> before signing.</p>
+    <pre class="text-sm whitespace-pre-wrap break-words bg-base-200 rounded-xl p-4 font-sans"><%= @active['text'] %></pre>
+    <details>
+      <summary class="cursor-pointer text-sm underline">Turn off disclosure</summary>
+      <%= form_with url: disclosure_settings_signing_path, method: :patch, class: 'mt-3 space-y-3', data: { turbo: false } do |f| %>
+        <%= f.hidden_field :workspace, value: current_account.uuid %>
+        <%= f.hidden_field :stamp, value: @settings.disclosure_stamp(@active, @draft) %>
+        <%= f.hidden_field :operation, value: 'disable' %>
+        <label class="flex gap-2"><%= f.check_box :confirmed, required: true %> I confirm that signers may proceed without acceptance.</label>
+        <%= f.submit 'Turn off disclosure', class: 'btn btn-outline' %>
+      <% end %>
+    </details>
+  <% else %>
+    <p class="text-sm">Signers currently see no disclosure. Save wording for review before turning it on.</p>
+  <% end %>
+  <% if @draft %>
+    <h3 class="font-semibold break-words">Draft for review · <%= @draft['version'] %></h3>
+    <pre class="text-sm whitespace-pre-wrap break-words bg-base-200 rounded-xl p-4 font-sans"><%= @draft['text'] %></pre>
+    <%= form_with url: disclosure_settings_signing_path, method: :patch, class: 'space-y-3', data: { turbo: false } do |f| %>
+      <%= f.hidden_field :workspace, value: current_account.uuid %>
+      <%= f.hidden_field :stamp, value: @settings.disclosure_stamp(@active, @draft) %>
+      <%= f.hidden_field :operation, value: 'publish' %>
+      <label class="flex gap-2"><%= f.check_box :confirmed, required: true %> I confirm this wording is approved for all pending and new requests in this workspace.</label>
+      <%= f.submit 'Publish disclosure', class: 'btn btn-neutral' %>
+    <% end %>
+  <% end %>
+  <details>
+    <summary class="cursor-pointer underline"><%= @draft ? 'Edit draft' : 'Prepare a draft' %></summary>
+    <%= form_with url: disclosure_settings_signing_path, method: :patch, class: 'space-y-3 mt-3', data: { turbo: false } do |f| %>
+      <%= f.hidden_field :workspace, value: current_account.uuid %>
+      <%= f.hidden_field :operation, value: 'draft' %>
+      <%= f.label :version, 'Version', class: 'block font-medium' %>
+      <%= f.text_field :version, value: @draft&.dig('version'), required: true, maxlength: 100, class: 'base-input w-full' %>
+      <%= f.label :disclosure, 'Exact wording shown to signers', for: 'disclosure_text', class: 'block font-medium' %>
+      <%= f.text_area :disclosure, id: 'disclosure_text', value: (@draft || @active)&.dig('text'), required: true, maxlength: 20_000, rows: 10, class: 'base-textarea w-full' %>
+      <%= f.submit 'Save draft for review', class: 'btn btn-outline' %>
+    <% end %>
+  </details>
+</section>

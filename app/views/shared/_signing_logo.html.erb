@@ -1,0 +1,5 @@
+<% if (logo = SigningSettings.new(account).value(SigningSettings::LOGO)) %>
+  <img src="data:image/png;base64,<%= logo %>" alt="<%= account.name %>" style="max-width: min(100%, 180px); max-height: 56px" class="mx-auto">
+<% elsif block_given? %>
+  <%= yield %>
+<% end %>

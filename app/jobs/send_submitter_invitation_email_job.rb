@@ -30,9 +30,10 @@ class SendSubmitterInvitationEmailJob
 
     mail.deliver_now!
 
-    SubmissionEvent.create!(submitter:, event_type: 'send_email')
+    invitation = SubmissionEvent.create!(submitter:, event_type: 'send_email')
 
     submitter.sent_at ||= Time.current
     submitter.save!
+    SigningReminderJob.schedule(invitation)
   end
 end

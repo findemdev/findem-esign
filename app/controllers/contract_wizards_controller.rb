@@ -17,7 +17,9 @@ class ContractWizardsController < ContractsController
   end
 
   def connect
-    raise ContractArchive::Invalid, 'DocuSign is not configured.' unless ContractArchive::Docusign.enabled?
+    unless ContractArchive::Docusign.enabled?(current_account)
+      raise ContractArchive::Invalid, 'DocuSign is not configured.'
+    end
 
     if params[:batch_id].present?
       @batch = owned.find(params[:batch_id])

@@ -31,6 +31,7 @@ class EncryptedConfig < ApplicationRecord
 
   belongs_to :account
 
+  self.filter_attributes += [:value]
   encrypts :value
 
   serialize :value, coder: JSON

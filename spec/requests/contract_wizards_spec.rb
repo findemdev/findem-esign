@@ -56,6 +56,43 @@ describe 'Signed contract import wizard' do
     Nokogiri::HTML(response.body).at_css('input[name=stamp]')['value']
   end
 
+  it 'uses only the workspace app for sign-in and token refresh and requires reconnection on rotation' do
+    secret = SecureRandom.hex(32)
+    id = SecureRandom.uuid
+    workspace = account.uuid
+    patch docusign_settings_signing_path, params: { workspace:, docusign_id: id, docusign_secret: secret }
+    config = account.encrypted_configs.find_by!(key: ContractArchive::DocusignApp::KEY)
+    expect(config.value_before_type_cast.include?(secret)).to be(false)
+    expect(config.inspect.include?(secret)).to be(false)
+    expect(ContractArchive::Docusign.enabled?(create(:account, external_id: 'elsewhere'))).to be(false)
+    get settings_signing_path
+    expect(response.body).to include('Go to import wizard')
+    expect(response.body.include?(secret)).to be(false)
+    get new_contract_path
+    expect(response.body).to include('Connect DocuSign')
+    post connect_contract_wizards_path, params: { fallback: 'importer' }
+    uri = URI(response.location)
+    query = URI.decode_www_form(uri.query).to_h
+    expect(uri.host).to eq('account.docusign.com')
+    expect(query['client_id'] == id).to be(true)
+    expect(query['redirect_uri']).to eq(ContractArchive::DocusignApp.callback)
+    expect(response.location.include?(secret)).to be(false)
+    auth = 'https://account.docusign.com/oauth'
+    keys = { access_token: SecureRandom.hex(32), refresh_token: SecureRandom.hex(32), expires_in: 30 }
+    token = stub_request(:post, "#{auth}/token").with(basic_auth: [id, secret]).to_return(body: keys.to_json)
+    accounts = [{ account_id: 'acme', account_name: 'Acme', base_uri: 'https://na.docusign.net' }]
+    stub_request(:get, "#{auth}/userinfo").to_return(body: { accounts: }.to_json)
+    get callback_contract_wizards_path, params: { state: query['state'], code: SecureRandom.hex(32) }
+    expect(batch.reload.phase).to eq('choose')
+    expect(token).to have_been_requested.twice
+    patch docusign_settings_signing_path, params: { workspace:, docusign_id: id, docusign_secret: SecureRandom.hex(32) }
+    expect { ContractArchive::Docusign.new(batch) }.to raise_error(ContractArchive::Docusign::Reconnect)
+    patch docusign_settings_signing_path, params: { workspace:, remove: '1' }
+    expect(ContractArchive::Docusign.enabled?(account)).to be(false)
+    get new_contract_path
+    expect(response.body).to include('Set up DocuSign')
+  end
+
   def authorize_connection
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:fetch).and_call_original

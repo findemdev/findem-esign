@@ -3,7 +3,9 @@
   <div class="space-y-6 mx-auto">
     <div class="space-y-6">
       <div class="flex items-center justify-center">
-        <%= render 'start_form/banner' %>
+        <%= render 'shared/signing_logo', account: @submitter.submission.account do %>
+          <%= render 'start_form/banner' %>
+        <% end %>
       </div>
       <div class="flex items-center bg-base-200 rounded-xl p-4 mb-4">
         <div class="flex items-center">
