@@ -37,22 +37,59 @@ module ContractArchive
       data = JSON.parse(raw)
       return unless data['tenant'] == user.account.external_id && data['sub'] == user.platform_subject
 
-      directory = new(data.fetch('members'))
+      assignments = data['assignments'] if user.role == User::ADMIN_ROLE
+      directory = new(data.fetch('members'), assignments:, tenant: data['tenant'])
       directory if directory.members[user.platform_subject] == user.email.downcase
     end
 
-    attr_reader :members, :primary_owner
+    attr_reader :members, :primary_owner, :destinations, :source_name
 
-    def initialize(rows)
+    def initialize(rows, assignments: nil, tenant: nil, name: nil)
+      @source_name = name || assignments&.fetch('source', nil)
+      @destinations = {}
+      if assignments && @source_name.present?
+        assignments.fetch('orgs').each do |org|
+          id = org.fetch('tenant')
+          next if id.blank? || id == tenant || org['name'].blank?
+
+          @destinations[id] = self.class.new(org.fetch('members'), name: org['name'])
+        end
+      end
       @members = rows.to_h { |row| [row.fetch('sub'), row.fetch('email').strip.downcase] }
       owners = rows.select { |row| row['primary_owner'] == true }
       @primary_owner = owners.first.fetch('sub') if owners.one?
       @subjects = members.keys.group_by { |sub| members.fetch(sub) }
     end
 
+    # Local matching and fallback never consult a destination roster.
+    def owner!(subject, tenant = nil)
+      raise Invalid, 'Choose an active workspace member.' unless subject.is_a?(String)
+      raise Invalid, 'Choose an available organization.' unless tenant.nil? || tenant.is_a?(String)
+
+      target = tenant.present? ? destinations[tenant] : self
+      email = target&.members&.fetch(subject, nil)
+      raise Invalid, 'Choose an active workspace member.' if email.blank?
+      if tenant.present? && target.match(email) != subject
+        raise Invalid, 'Choose a member with a unique email in this organization.'
+      end
+
+      { 'owner' => subject, 'email' => email, 'tenant' => tenant.presence,
+        'org_name' => (target.source_name if tenant.present?) }.compact
+    end
+
     def match(email)
       subjects = @subjects[email.to_s.strip.downcase]
       subjects.first if subjects&.one?
+    end
+
+    def organization_options
+      duplicates = destinations.values.map(&:source_name).tally
+      choices = destinations.map do |id, org|
+        label = org.source_name
+        label = "#{label} (#{id})" if duplicates[label] > 1 || label == source_name
+        [label, id]
+      end
+      [["#{source_name} (current)", '']] + choices.sort
     end
 
     def options

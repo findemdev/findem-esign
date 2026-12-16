@@ -56,7 +56,8 @@ module ContractArchive
 
         record = ImportedContract.new(attrs.merge(contract_import: @batch, account_id: @batch.account_id))
         record.originals = blobs
-        record.assign_owner!(@actor, owner.fetch('owner'), owner.fetch('email'), owner.fetch('reason'))
+        record.assign_owner!(@actor, owner.fetch('owner'), owner.fetch('email'), owner.fetch('reason'),
+                             tenant: owner['tenant'], org_name: owner['org_name'])
         item.originals.detach unless @client
         item.update!(result: 'imported')
       end

@@ -4,7 +4,7 @@
   <p>Completed <%= @contract.completed_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %> · Imported record</p>
   <dl>
     <dt>Owner</dt>
-    <dd><%= @contract.owner_email %><%= ' (fallback)' if @contract.needs_review? %></dd>
+    <dd><%= @contract.owner_email %><%= " in #{@contract.owner_org_name}" if @contract.owner_tenant? %><%= ' (fallback)' if @contract.needs_review? %></dd>
     <dt>Original sender</dt>
     <dd><%= @contract.sender_email.presence || 'Unknown sender' %></dd>
     <dt>Envelope ID</dt>
@@ -34,8 +34,8 @@
     <% @contract.contract_assignments.order(id: :desc).each do |event| %>
       <div class="contract-row">
         <div class="contract-title">
-          <%= event.actor_email %> assigned this to <%= event.owner_email %>
-          <small><%= { 'matched' => 'Sender matched', 'unmatched' => 'Fallback owner', 'reassigned' => 'Manual transfer' }[event.reason] %> · <%= event.created_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %></small>
+          <%= event.actor_email %> assigned this to <%= event.owner_email %><%= " in #{event.owner_org_name}" if event.owner_tenant? %>
+          <small><%= { 'matched' => 'Sender matched', 'unmatched' => 'Fallback owner', 'reassigned' => 'Manual transfer', 'manual' => 'Chosen during review' }[event.reason] %> · <%= event.created_at.utc.strftime('%b %-d, %Y at %H:%M UTC') %></small>
         </div>
       </div>
     <% end %>

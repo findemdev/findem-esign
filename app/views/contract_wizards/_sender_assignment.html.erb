@@ -1,0 +1,19 @@
+<details>
+  <summary>Assign a sender’s contracts across organizations</summary>
+  <p>Choose a member in an organization you own or administer. This changes the preview only.</p>
+  <%= form_with url: map_sender_contract_wizard_path(@batch), data: { turbo: false } do |form| %>
+    <%= form.label :sender, 'Original sender' %>
+    <%= form.select :sender, @senders.map { |email, count| ["#{email} (#{count})", email] }, { prompt: 'Choose a sender' }, required: true, class: 'base-select' %>
+    <%= render 'contracts/destination' %>
+    <div class="import-actions">
+      <%= form.submit 'Update preview', class: 'btn' %>
+    </div>
+  <% end %>
+  <% if @batch.settings['sender_owners'].present? %>
+    <%= form_with url: map_sender_contract_wizard_path(@batch), data: { turbo: false } do |form| %>
+      <%= form.hidden_field :reset, value: '1' %>
+      <%= form.select :sender, @batch.settings['sender_owners'].keys.sort, {}, id: 'reset_sender', 'aria-label': 'Sender to reset', class: 'base-select' %>
+      <%= form.submit 'Restore automatic match', class: 'btn' %>
+    <% end %>
+  <% end %>
+</details>

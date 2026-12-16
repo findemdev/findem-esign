@@ -12,24 +12,23 @@ class ContractsController < ApplicationController
   end
 
   def index
-    if @admin
-      @wizards = ContractImport.owned_by(current_user).where.not(source: nil).where.not(phase: %w[expired discarded])
-                               .order(Arel.sql("CASE WHEN phase = 'done' THEN 1 ELSE 0 END"), updated_at: :desc)
-                               .limit(10)
-      @last_batch = current_account.contract_imports.where(actor_subject: current_user.platform_subject, source: nil)
-                                   .where(queued_at: 1.day.ago..).order(queued_at: :desc).first
-    end
+    load_imports if @admin
     scope = contracts.search(params[:q])
     scope = scope.where(needs_review: true) if params[:review] == '1'
-    scope = scope.where(owner_subject: current_user.platform_subject) if params[:mine] == '1'
+    if params[:mine] == '1'
+      scope = scope.where(owner_subject: current_user.platform_subject,
+                          owner_tenant: [nil, current_account.external_id])
+    end
     if @directory && params[:review] == '1'
-      @senders = contracts.where(needs_review: true).where.not(sender_email: nil).group(:sender_email).count.sort
+      @senders = contracts.where(account_id: current_account.id, needs_review: true)
+                          .where.not(sender_email: nil).group(:sender_email).count.sort
     end
     @pagy, @contracts = pagy(:offset, scope.recent, limit: 50)
   end
 
   def show
     @contract = contracts.find(params[:id])
+    @admin &&= @contract.account_id == current_account.id
   end
 
   def download
@@ -81,22 +80,31 @@ class ContractsController < ApplicationController
 
   def reassign
     transfer = ContractArchive::Transfer.new(current_user, @directory)
+    @destination = @directory.destinations[params[:owner_tenant]]&.source_name
     if params[:transfer].present?
       count, email = transfer.confirm(params[:transfer])
       redirect_to contracts_path, notice: "Assigned #{helpers.pluralize(count, 'contract')} to #{email}.",
                                   status: :see_other
     elsif params.key?(:sender)
       @sender = params[:sender]
-      @email, @records, @transfer, @total = transfer.preview_sender(params[:owner], @sender)
+      @email, @records, @transfer, @total = transfer.preview_sender(params[:owner], @sender, params[:owner_tenant])
     else
-      @email, @records, @transfer = transfer.preview(params[:owner], params[:contracts])
+      @email, @records, @transfer = transfer.preview(params[:owner], params[:contracts], params[:owner_tenant])
     end
   end
 
   private
 
+  def load_imports
+    @wizards = ContractImport.owned_by(current_user).where.not(source: nil).where.not(phase: %w[expired discarded])
+                             .order(Arel.sql("CASE WHEN phase = 'done' THEN 1 ELSE 0 END"), updated_at: :desc)
+                             .limit(10)
+    @last_batch = current_account.contract_imports.where(actor_subject: current_user.platform_subject, source: nil)
+                                 .where(queued_at: 1.day.ago..).order(queued_at: :desc).first
+  end
+
   def contracts
-    ImportedContract.accessible_by(current_ability, :read).where(account_id: current_account.id)
+    ImportedContract.accessible_by(current_ability, :read).joins(:account).merge(Account.active)
   end
 
   def authorize_contracts!

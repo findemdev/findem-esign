@@ -8,6 +8,18 @@
       <% end %>
     <% end %>
   </header>
+  <% if @directory&.source_name %>
+    <p><strong>Sign super admin</strong> · Assign contracts to members of organizations you own or administer.</p>
+    <% if @contracts.empty? && @senders.blank? %>
+      <details>
+        <summary>Check eligible members</summary>
+        <p>Preview who can receive a contract. Choosing a member here won’t assign anything.</p>
+        <%= render 'destination' %>
+      </details>
+    <% end %>
+  <% elsif @admin && !@directory %>
+    <%= render 'refresh' %>
+  <% end %>
   <% if @wizards.present? %>
     <div class="import-activity">
       <% @wizards.each do |import| %>
@@ -48,8 +60,7 @@
       <%= form_with url: reassign_contracts_path, data: { turbo: false } do |form| %>
         <%= form.label :sender, 'Original sender' %>
         <%= form.select :sender, @senders.map { |email, count| ["#{email} (#{count})", email] }, { prompt: 'Choose a sender' }, required: true, class: 'base-select' %>
-        <%= form.label :owner, 'New owner', for: 'sender_owner' %>
-        <%= form.select :owner, @directory.options, { prompt: 'Choose a member' }, id: 'sender_owner', required: true, class: 'base-select' %>
+        <%= render 'destination' %>
         <div class="import-actions"><%= form.submit 'Review all from this sender', class: 'btn' %></div>
       <% end %>
     </details>
@@ -72,12 +83,10 @@
           <span aria-live="polite"></span>
         </contract-selection>
         <%= render 'owner' %>
-      <% elsif @admin %>
-        <%= render 'refresh' %>
       <% end %>
       <% @contracts.each do |contract| %>
         <div class="contract-row">
-          <% if @directory %>
+          <% if @directory && contract.account_id == current_account.id %>
             <%= check_box_tag 'contracts[]', "#{contract.id}:#{contract.updated_at.iso8601(6)}", false, 'aria-label': "Select #{contract.subject}" %>
           <% end %>
           <div class="contract-title">
@@ -86,7 +95,11 @@
           </div>
           <div class="contract-person">
             <%= contract.owner_email %>
-            <small><%= contract.needs_review? ? 'Fallback owner' : 'Owner' %></small>
+            <% if contract.account_id != current_account.id %>
+              <small>Assigned to you from another organization</small>
+            <% else %>
+              <small><%= contract.owner_org_name || (contract.needs_review? ? 'Fallback owner' : 'Owner') %></small>
+            <% end %>
           </div>
           <time datetime="<%= contract.completed_at.iso8601 %>"><%= contract.completed_at.utc.strftime('%b %-d, %Y') %></time>
         </div>

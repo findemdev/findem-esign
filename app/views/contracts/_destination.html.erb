@@ -1,0 +1,17 @@
+<contract-destination class="contract-line">
+  <% if @directory.source_name %>
+    <label>
+      Organization
+      <%= select_tag 'owner_tenant', options_for_select(@directory.organization_options), id: nil, class: 'base-select' %>
+    </label>
+    <% @directory.destinations.each do |tenant, org| %>
+      <template data-tenant="<%= tenant %>">
+        <%= options_for_select(org.options) %>
+      </template>
+    <% end %>
+  <% end %>
+  <label>
+    <%= @directory.source_name ? 'Member email' : 'New owner' %>
+    <%= select_tag 'owner', options_for_select(@directory.options), id: nil, prompt: 'Choose a member', required: true, class: 'base-select' %>
+  </label>
+</contract-destination>

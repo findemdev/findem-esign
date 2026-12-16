@@ -33,11 +33,37 @@ RSpec.describe 'Import signed contracts' do
     batch = ContractImport.workflow(admin, 'docusign', 'admin')
     details = { 'account_id' => 'example', 'account_name' => 'Northwind' }
     batch.update!(phase: 'choose', settings: { 'accounts' => [details] })
+    previous = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
     visit contract_wizard_path(batch)
     expect(page).to have_select('account_id', selected: 'Northwind (example)')
     click_button 'Find completed envelopes'
     expect(page).to have_text('Checking completed envelopes')
     expect(batch.reload.settings['account']).to eq(details)
+  ensure
+    ActionController::Base.allow_forgery_protection = previous
+  end
+
+  it 'switches the member list by organization and reviews changes before importing' do
+    org = { 'tenant' => 'other', 'name' => 'Finance',
+            'members' => [{ 'sub' => 'riley', 'email' => 'riley@example.test' }] }
+    signed = ContractArchive::Directory.new([{ 'sub' => 'admin', 'email' => admin.email }, member],
+                                            assignments: { 'source' => 'Northwind', 'orgs' => [org] })
+    allow(ContractArchive::Directory).to receive(:for).and_return(signed)
+    batch = ContractImport.workflow(admin, 'docusign', 'admin')
+    batch.update!(phase: 'review', settings: {})
+    batch.items.create!(envelope_id: 'abc', sender_email: 'former@example.test', result: 'pending', details: {})
+    visit contract_wizard_path(batch)
+    find('summary', text: 'Assign a sender').click
+    select 'former@example.test (1)', from: 'Original sender'
+    select 'Finance', from: 'Organization'
+    expect(page).to have_no_select('Member email', with_options: [admin.email])
+    select 'riley@example.test', from: 'Member email'
+    click_button 'Update preview'
+    expect(page).to have_text('Owner · riley@example.test')
+    expect(page).to have_text('Finance')
+    expect(batch.reload.phase).to eq('review')
+    expect(ImportedContract.count).to eq(0)
   end
 
   it 'sends one file in chunks, shows progress and reviews the grouped owners before publishing' do

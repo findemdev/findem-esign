@@ -18,9 +18,9 @@ class ImportedContract < ApplicationRecord
     end.join(' OR '), pattern:)
   end
 
-  def assign_owner!(actor, subject, email, reason)
-    update!(owner_subject: subject, owner_email: email, needs_review: reason == 'unmatched')
-    contract_assignments.create!(actor_subject: actor.platform_subject, actor_email: actor.email,
-                                 owner_subject: subject, owner_email: email, reason:)
+  def assign_owner!(actor, subject, email, reason, tenant: nil, org_name: nil)
+    attributes = { owner_subject: subject, owner_email: email, owner_tenant: tenant, owner_org_name: org_name }
+    update!(**attributes, needs_review: reason == 'unmatched')
+    contract_assignments.create!(**attributes, actor_subject: actor.platform_subject, actor_email: actor.email, reason:)
   end
 end
