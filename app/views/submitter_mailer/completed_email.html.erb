@@ -1,5 +1,7 @@
 <% if @body.present? %>
   <%= render 'custom_content', content: @body, submitter: @submitter %>
+<% elsif @studio_message %>
+  <%= render 'studio_message', kind: :completed %>
 <% else %>
   <p><%= t('hi_there') %>,</p>
   <p><%= I18n.t(:name_has_been_completed_by_submitters, name: @submitter.submission.name || @submitter.submission.template&.name, submitters: @submitter.submission.submitters.order(:completed_at).map { |e| e.name || e.email || e.phone }.uniq.join(', ')) %></p>

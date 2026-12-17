@@ -1,0 +1,33 @@
+<% strict = SigningSettings.ordered?(current_account) || template.preferences['submitters_order'] == 'preserved' %>
+<% fixed = strict || template.submitters.any? { |s| s['order'] } || template.fields.any? { |field| field['type'] == 'verification' } %>
+<div class="sign-invitation-order rounded-xl bg-base-200 p-4 mb-4 text-sm">
+  <% if fixed %>
+    <%= f.hidden_field :preserve_order, value: '1' %>
+    <p class="font-semibold mb-1"><%= strict ? 'Signing order required' : 'Invitation order' %></p>
+  <% else %>
+    <% submissions = template.submissions.where(account_id: current_account.id) %>
+    <% last_submission = submissions.active.last || submissions.archived.last %>
+    <%= f.label :preserve_order, for: uuid = SecureRandom.uuid, class: 'flex gap-2 items-center cursor-pointer font-semibold mb-1' do %>
+      <%= f.check_box :preserve_order, id: uuid, class: 'base-checkbox', checked: last_submission&.submitters_order.in?(['preserved', nil]) %>
+      Invite in order
+    <% end %>
+  <% end %>
+  <p class="sign-sequence">
+    <% if steps.values.uniq.size > 1 %>
+      <% if strict %>
+        Signers in step 1 go first. Each later step unlocks when everyone in the previous step finishes.
+      <% else %>
+        Signers in step 1 get the first invitation. Each group gets an invitation after the previous group finishes.
+      <% end %>
+    <% elsif steps.size > 1 %>
+      Everyone in this step can sign at the same time.
+    <% elsif steps.empty? %>
+      Everyone has view-only access.
+    <% else %>
+      Only the person in step 1 needs to complete the document.
+    <% end %>
+  </p>
+  <% unless fixed %>
+    <p class="sign-together">Everyone gets an invitation at the same time.</p>
+  <% end %>
+</div>

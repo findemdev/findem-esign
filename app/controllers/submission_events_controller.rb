@@ -25,6 +25,13 @@ class SubmissionEventsController < ApplicationController
   load_and_authorize_resource :submission
 
   def index
+    if @submission.account.external_id? && @submission.completed_at?
+      # One message may cover multiple recipients. Never expose BCCs or other notification addresses.
+      @copy_recipients = EmailEvent.where(account_id: @submission.account_id, emailable: @submission.submitters,
+                                          email: @submission.submitters.select(:email),
+                                          tag: 'submitter_documents_copy', event_type: 'send').distinct.pluck(:email)
+    end
+
     render :index, layout: 'plain'
   end
 end

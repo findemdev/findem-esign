@@ -232,3 +232,12 @@ $studio-fields: '[class~="input-bordered"], [class~="select-bordered"], [class~=
     .contract-library .contract-person { flex: 1 1 180px; }
   }
 }
+
+.sign-invitation-order {
+  .sign-together { display: none; }
+
+  &:has(input[type="checkbox"]:not(:checked)) {
+    .sign-sequence, & ~ dynamic-list .sign-step { display: none; }
+    .sign-together { display: block; }
+  }
+}

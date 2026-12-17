@@ -33,7 +33,8 @@
               <span class="hidden md:inline"><%= t('audit_log') %></span>
             </a>
           </native-action>
-        <% elsif signed_in? %>
+        <% end %>
+        <% if signed_in? && !local_assigns[:is_preview] && can?(:read, @submission) && (@submission.audit_trail.blank? || current_account.external_id?) %>
           <native-action data-label="<%= t('event_log') %>" data-icon="logs">
             <open-modal-mobile class="flex">
               <%= link_to submission_events_path(@submission), class: 'white-button', data: { turbo_frame: :modal } do %>

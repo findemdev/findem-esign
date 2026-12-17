@@ -1,4 +1,4 @@
-<% if @signing_logo %>
+<% if @signing_logo && !@studio_message %>
   <p><img src="<%= @signing_logo %>" alt="<%= @current_account.name %>" style="max-width: 180px; max-height: 56px"></p>
 <% end %>
 <% if @body.present? %>
@@ -6,6 +6,8 @@
   <% if !@body.match?(ReplaceEmailVariables::SUBMITTER_LINK) && !@body.match?(ReplaceEmailVariables::SUBMITTER_ID) && !@body.match?(ReplaceEmailVariables::SUBMISSION_LINK) && !@body.match?(ReplaceEmailVariables::TEMPLATE_ID) && !@submitter.submission.source.in?(%w[api embed]) %>
     <p><%= link_to nil, submit_form_url(slug: @submitter.slug, t: SubmissionEvents.build_tracking_param(@submitter, 'click_email'), host: @custom_domain || ENV.fetch('EMAIL_HOST', Docuseal.default_url_options[:host])) %></p>
   <% end %>
+<% elsif @studio_message %>
+  <%= render 'studio_message', kind: :invitation %>
 <% else %>
   <p><%= t('hi_there') %>,</p>
   <p><%= I18n.t(@submitter.with_signature_fields? ? :you_have_been_invited_to_sign_the_name : :you_have_been_invited_to_submit_the_name_form, name: @submitter.submission.name || @submitter.submission.template&.name) %></p>

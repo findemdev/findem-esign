@@ -1,4 +1,7 @@
 <%= form_for '', url: submit_form_delegate_index_path(submitter.slug), method: :post do |f| %>
+  <% if SigningSettings.studio_english?(submitter.account) %>
+    <p class="text-sm mb-3">Sign will invite this person to take your place. Your link will stop working immediately and the change will appear in the event log.</p>
+  <% end %>
   <div class="form-control mt-2">
     <%= f.label :email, t(:enter_the_email_address_of_the_person_you_want_to_delegate_to), class: 'label' %>
     <%= f.email_field :email, required: true, class: 'base-input w-full', dir: 'auto', placeholder: t('email') %>

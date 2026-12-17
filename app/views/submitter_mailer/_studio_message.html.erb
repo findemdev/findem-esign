@@ -1,0 +1,46 @@
+<% submission = @submitter.submission %>
+<% host = @custom_domain || ENV.fetch('EMAIL_HOST', Docuseal.default_url_options[:host]) %>
+<% invitation = kind.in?(%i[invitation invitation_view]) %>
+<% if invitation %>
+  <% url = submit_form_url(slug: @submitter.slug, t: SubmissionEvents.build_tracking_param(@submitter, 'click_email'), host:) %>
+  <% sender = submission.created_by_user&.full_name.presence || @current_account.name %>
+  <% if kind == :invitation_view %>
+    <% label = 'View only' %>
+    <% message = "#{sender} shared this document with you. No signature is needed." %>
+    <% action = t(:view_document) %>
+  <% elsif @submitter.with_signature_fields? %>
+    <% label = 'Signature requested' %>
+    <% message = "#{sender} asked you to review and sign this document." %>
+    <% action = t(:review_and_sign) %>
+  <% else %>
+    <% label = 'Action requested' %>
+    <% message = "#{sender} asked you to complete this form." %>
+    <% action = t(:review_and_submit) %>
+  <% end %>
+<% else %>
+  <% label = 'Completed' %>
+  <% if kind == :documents_copy %>
+    <% url = submissions_preview_url(submission.slug, { sig: @sig, host: }.compact) %>
+    <% message = 'Your completed copy is ready. You can review it online or download it for your records.' %>
+    <% action = 'View completed copy' %>
+  <% else %>
+    <% url = submission_url(submission) %>
+    <% recipients = submission.submitters.completed.order(:completed_at).map { |s| s.name.presence || s.email || s.phone }.uniq %>
+    <% message = "Completed by #{recipients.to_sentence}." %>
+    <% action = 'View completed document' %>
+  <% end %>
+<% end %>
+<p style="margin:0 0 8px; font-size:12px; font-weight:bold; letter-spacing:1px; text-transform:uppercase; color:<%= invitation ? '#514ca4' : '#197451' %>"><%= label %></p>
+<h1 style="margin:0; font-size:24px; line-height:1.3"><%= submission.name.presence || submission.template&.name %></h1>
+<p style="margin:14px 0 22px; color:#454e66"><%= message %></p>
+<p style="margin:0">
+  <%= link_to action, url, style: 'display:inline-block; background:#1d2340; color:#ffffff; border:1px solid #1d2340; border-radius:8px; padding:12px 20px; text-decoration:none; font-weight:bold' %>
+</p>
+<% if invitation %>
+  <div style="border-top:1px solid #e8eaf0; margin-top:24px; padding-top:16px; color:#555e75; font-size:14px">
+    <% if @can_delegate %>
+      <p style="margin:0 0 8px"><strong>Should someone else sign?</strong> Open the document and choose <strong>Delegate</strong> before you finish.</p>
+    <% end %>
+    <p style="margin:0">Keep this link private. Reply to this email with any questions.</p>
+  </div>
+<% end %>

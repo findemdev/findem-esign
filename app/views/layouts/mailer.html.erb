@@ -6,7 +6,28 @@
     <style></style>
   </head>
   <body dir="<%= TextUtils.rtl?(yield) ? 'rtl' : 'auto' %>">
-    <%= yield %>
-    <%= render partial: 'shared/mailer_attribution' %>
+    <% if @studio_message %>
+      <div style="background:#f4f5f9; padding:28px 12px; font:16px/1.5 Arial,sans-serif; color:#262d47">
+        <div style="max-width:540px; margin:0 auto">
+          <div style="background:#fff; border:1px solid #e1e4ec; border-radius:14px; overflow:hidden; overflow-wrap:anywhere; word-break:break-word">
+            <div style="padding:18px 24px; border-bottom:1px solid #e8eaf0; font-size:15px; font-weight:bold">
+              <% if @signing_logo %>
+                <img src="<%= @signing_logo %>" alt="<%= @current_account.name %>" style="display:block; max-width:180px; max-height:56px; margin-bottom:12px">
+              <% end %>
+              <%= Docuseal.product_name %> <span style="color:#717993; font-weight:normal">&nbsp; / &nbsp;<%= @current_account.name %></span>
+            </div>
+            <div style="padding:24px">
+              <%= yield %>
+            </div>
+          </div>
+          <div style="font-size:12px; color:#646d85; text-align:center">
+            <%= render partial: 'shared/mailer_attribution' %>
+          </div>
+        </div>
+      </div>
+    <% else %>
+      <%= yield %>
+      <%= render partial: 'shared/mailer_attribution' %>
+    <% end %>
   </body>
 </html>
