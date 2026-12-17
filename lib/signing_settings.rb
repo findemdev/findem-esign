@@ -13,6 +13,20 @@ class SigningSettings
     account.external_id? && account.account_configs.exists?(key: ORDER, value: true)
   end
 
+  def self.studio_english?(account, locale = I18n.locale)
+    account.external_id? && locale.to_s.split('-').first == 'en'
+  end
+
+  # Match the invitation groups. View-only recipients never hold up a signer.
+  def self.invitation_steps(roles, viewers)
+    steps = roles.each_with_index.filter_map do |role, index|
+      [role['uuid'], role['order'] || index] unless viewers.include?(role['uuid'])
+    end.to_h
+    positions = steps.values.uniq.sort.each_with_index.to_h
+
+    steps.transform_values { |order| positions.fetch(order) + 1 }
+  end
+
   def self.delegatable?(submission)
     !submission.account.external_id? || submission.source.in?(%w[invite bulk])
   end

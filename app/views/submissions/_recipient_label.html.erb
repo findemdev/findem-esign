@@ -1,0 +1,10 @@
+<span class="label-text flex items-center gap-2">
+  <% if steps %>
+    <% if (step = steps[item['uuid']]) %>
+      <span class="sign-step rounded-md px-2 py-0.5 text-xs font-semibold bg-neutral text-neutral-content">Step <%= step %></span>
+    <% else %>
+      <span class="rounded-md px-2 py-0.5 text-xs font-semibold bg-base-200">View only</span>
+    <% end %>
+  <% end %>
+  <%= item['name'] %>
+</span>

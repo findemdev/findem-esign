@@ -13,7 +13,8 @@
 <% decline_modal_id = nil %>
 <% consent = Submitters.build_signing_consent(@form_configs[:signing_consent]) %>
 <% pending_consent = consent unless consent.nil? || Submitters.consent_accepted?(@submitter, consent) %>
-<% delegate_modal_id = nil %>
+<% can_delegate = @form_configs[:with_delegate] && !@submitter.viewer? && !@submitter.completed_at? && !@submitter.declined_at? && !local_assigns[:dry_run] %>
+<% delegate_modal_id = SecureRandom.uuid if can_delegate %>
 <% banner_html = turbo_native_app? ? '' : local_assigns[:banner_html] %>
 <div style="max-height: -webkit-fill-available;">
   <main id="scrollbox">
@@ -41,9 +42,12 @@
               </modal-button>
             <% end %>
             <span id="complete_button_container" class="peer contents"></span>
-            <% if @form_configs[:with_delegate] && !@submitter.viewer? %>
-              <modal-button data-target="<%= delegate_modal_id = SecureRandom.uuid %>" class="hidden peer-empty:flex">
-                <button id="delegate_button" type="button" class="btn btn-sm !px-5"><%= t(:delegate) %></button>
+            <% if can_delegate %>
+              <modal-button data-target="<%= delegate_modal_id %>" class="flex">
+                <button id="delegate_button" type="button" class="btn btn-sm px-2 md:!px-4">
+                  <%= svg_icon('user_share', class: 'hidden md:inline w-4 h-4') %>
+                  <%= t(:delegate) %>
+                </button>
               </modal-button>
               <% if @form_configs[:with_decline] && !@submitter.viewer? %>
                 <modal-button data-target="<%= decline_modal_id %>" class="hidden peer-empty:flex">
@@ -92,16 +96,9 @@
             </modal-button>
           <% end %>
           <span id="complete_button_container_scroll" class="peer contents"></span>
-          <% if @form_configs[:with_delegate] && !@submitter.viewer? %>
-            <modal-button data-target="<%= delegate_modal_id %>" class="hidden peer-empty:flex">
-              <button id="delegate_button_mobile" type="button" class="btn btn-sm px-0" aria-label="<%= t(:delegate) %>">
-                <span class="min-[1366px]:inline hidden px-3">
-                  <%= t(:delegate) %>
-                </span>
-                <span class="inline min-[1366px]:hidden px-2">
-                  <%= svg_icon('user_share', class: 'w-5 h-5') %>
-                </span>
-              </button>
+          <% if can_delegate %>
+            <modal-button data-target="<%= delegate_modal_id %>" class="flex">
+              <button id="delegate_button_mobile" type="button" class="btn btn-sm px-3"><%= t(:delegate) %></button>
             </modal-button>
             <% if @form_configs[:with_decline] && !@submitter.viewer? %>
               <modal-button data-target="<%= decline_modal_id %>" class="hidden peer-empty:flex">
@@ -191,7 +188,7 @@
     <%= render 'submit_form/decline_form', submitter: @submitter, consent: %>
   <% end %>
 <% end %>
-<% if @form_configs[:with_delegate] && !@submitter.viewer? %>
+<% if can_delegate %>
   <%= render 'shared/html_modal', title: t(:delegate), uuid: delegate_modal_id do %>
     <%= render 'submit_form/delegate_form', submitter: @submitter %>
   <% end %>

@@ -28,6 +28,9 @@
           <label class="label pt-0 pb-1">
             <span class="label-text"><%= t('cc_view_only') %></span>
           </label>
+          <% if SigningSettings.studio_english?(current_account) %>
+            <p class="text-sm mb-2">CC recipients can view the document and never hold up signing.</p>
+          <% end %>
           <div class="relative">
             <submitters-autocomplete data-field="email">
               <input type="email" name="cc_recipients[]" autocomplete="off" class="base-input !h-10 w-full pr-10" placeholder="<%= t('email') %>">

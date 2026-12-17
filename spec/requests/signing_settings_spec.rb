@@ -52,6 +52,28 @@ describe 'Studio signing settings' do
     expect(AccountConfig.exists?(key: SigningSettings::ORDER)).to be(false)
   end
 
+  it 'numbers parallel signers together and skips view-only roles' do
+    roles = %w[buyer observer seller lawyer].zip([2, 1, 0, 0]).map do |uuid, order|
+      { 'uuid' => uuid, 'order' => order }
+    end
+    expect(SigningSettings.invitation_steps(roles, ['observer'])).to eq('buyer' => 2, 'seller' => 1, 'lawyer' => 1)
+  end
+
+  it 'shows only this document’s recipient handoffs, without exposing BCC or unrelated addresses' do
+    submission.update!(completed_at: Time.current)
+    unrelated = create(:submission, :with_submitters, template:, source: :invite, created_by_user: admin)
+    addresses = [[first, first.email], [first, 'private@example.test'], [unrelated.submitters.first, second.email]]
+    addresses.each do |record, email|
+      EmailEvent.create!(emailable: record, tag: 'submitter_documents_copy', email:, event_type: 'send',
+                         message_id: SecureRandom.uuid, event_datetime: Time.current)
+    end
+    get submission_events_path(submission)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('It can still bounce', "Completed copy sent to #{first.email}")
+    expect(response.body).not_to include('private@example.test')
+    expect(response.body).not_to include(second.email)
+  end
+
   it 'allows a delegate only on the current turn and retires the original link' do
     update_rules(order: '1', delegate: '1')
     expect(response).to redirect_to(settings_signing_path(anchor: 'rules'))

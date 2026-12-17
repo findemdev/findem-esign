@@ -1,6 +1,15 @@
 <% event_colors = %w[bg-red-200 bg-sky-200 bg-emerald-200 bg-yellow-200 bg-purple-200 bg-pink-200 bg-cyan-200 bg-orange-200 bg-lime-200 bg-indigo-200] %>
 <% submitters_uuids = (@submission.template_submitters || @submission.template.submitters).pluck('uuid') %>
 <%= render 'shared/turbo_modal_large', title: t('event_log') do %>
+  <% if SigningSettings.studio_english?(@submission.account) %>
+    <div class="rounded-xl bg-base-200 text-sm mx-4 my-2 p-4">
+      <p class="font-semibold">Email delivery</p>
+      <p>Sent means the mail service accepted the message. It can still bounce or land in spam.</p>
+      <% if @copy_recipients.present? %>
+        <p class="mt-2 break-words">Completed copy sent to <%= @copy_recipients.join(', ') %></p>
+      <% end %>
+    </div>
+  <% end %>
   <div class="pl-8 pr-4 py-4">
     <ol class="relative border-s border-base-300 space-y-6">
       <li class="ml-7">

@@ -10,8 +10,6 @@ class SubmitterMailer < ApplicationMailer
     @current_account = submitter.submission.account
     @submitter = submitter
 
-    attach_signing_logo
-
     if submitter.preferences['email_message_uuid']
       @email_message = submitter.account.email_messages.find_by(uuid: submitter.preferences['email_message_uuid'])
     end
@@ -30,6 +28,7 @@ class SubmitterMailer < ApplicationMailer
     @body ||= fetch_config_email_body(@email_config, @submitter)
 
     assign_message_metadata('submitter_invitation', @submitter)
+    prepare_studio_message
 
     reply_to = build_submitter_reply_to(@submitter, email_config: @email_config)
 
@@ -69,6 +68,7 @@ class SubmitterMailer < ApplicationMailer
     @body ||= fetch_config_email_body(@email_config, @submitter)
 
     assign_message_metadata('submitter_view_invitation', @submitter)
+    prepare_studio_message
 
     reply_to = build_submitter_reply_to(@submitter, email_config: @email_config)
 
@@ -111,6 +111,7 @@ class SubmitterMailer < ApplicationMailer
     @body ||= fetch_config_email_body(@email_config, @submitter)
 
     assign_message_metadata('submitter_completed', @submitter)
+    prepare_studio_message
 
     I18n.with_locale(@current_account.locale) do
       subject =
@@ -165,6 +166,7 @@ class SubmitterMailer < ApplicationMailer
     @body ||= fetch_config_email_body(@email_config, @submitter)
 
     assign_message_metadata('submitter_documents_copy', @submitter)
+    prepare_studio_message
     reply_to = build_submitter_reply_to(submitter, email_config: @email_config, documents_copy_email: true)
 
     maybe_set_custom_domain(@submitter)
@@ -202,6 +204,15 @@ class SubmitterMailer < ApplicationMailer
   end
 
   private
+
+  def prepare_studio_message
+    @studio_message = SigningSettings.studio_english?(@current_account, @current_account.locale)
+    attach_signing_logo if @studio_message || action_name == 'invitation_email'
+    return unless @studio_message && action_name == 'invitation_email' && !@submitter.viewer?
+
+    @can_delegate = SigningSettings.delegatable?(@submitter.submission) &&
+                    SigningSettings.new(@current_account).value(SigningSettings::DELEGATE) == true
+  end
 
   def attach_signing_logo
     logo = SigningSettings.new(@current_account).value(SigningSettings::LOGO)
