@@ -5,6 +5,7 @@ module WebhookUrls
     'form.started' => SendFormStartedWebhookRequestJob,
     'form.completed' => SendFormCompletedWebhookRequestJob,
     'form.declined' => SendFormDeclinedWebhookRequestJob,
+    'form.delegated' => SendFormDelegatedWebhookRequestJob,
     'form.viewed' => SendFormViewedWebhookRequestJob,
     'submission.created' => SendSubmissionCreatedWebhookRequestJob,
     'submission.completed' => SendSubmissionCompletedWebhookRequestJob,

@@ -27,8 +27,12 @@ describe 'Studio signing email', type: :mailer do
     expect(text).to include(url, 'Delegate')
   end
 
-  it 'does not offer delegation on integration requests or when disabled' do
+  it 'offers delegation on an integration request only when it asks, and never when disabled' do
     submission.update!(source: :api)
+    expect(render_message(SubmitterMailer.invitation_email(person)).last).not_to include('Delegate')
+    person.update!(preferences: person.preferences.merge('allow_to_delegate' => true))
+    expect(render_message(SubmitterMailer.invitation_email(person)).last).to include('Delegate')
+    SigningSettings.new(account).save_rules!(order: false, delegate: false, reminders: false, first: nil, second: nil)
     expect(render_message(SubmitterMailer.invitation_email(person)).last).not_to include('Delegate')
     submission.update!(source: :invite)
     SigningSettings.new(account).remove(SigningSettings::DELEGATE)

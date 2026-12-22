@@ -23,7 +23,7 @@
             <span class="font-semibold">Allow signers to delegate</span>
             <%= f.check_box :delegate, checked: @settings.value(SigningSettings::DELEGATE) == true, class: 'toggle' %>
           </label>
-          <p class="text-sm mt-1">For invitations sent here, signers can choose Delegate at the top of the document before signing. Sign invites the replacement, disables the original link and records the change.</p>
+          <p class="text-sm mt-1">For invitations sent here, and app requests that allow it, signers can choose Delegate at the top of the document before signing. Sign invites the replacement, disables the original link and records the change.</p>
         </div>
         <div id="reminders">
           <label class="flex items-center justify-between gap-4">

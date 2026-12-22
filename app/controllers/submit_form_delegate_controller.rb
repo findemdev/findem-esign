@@ -26,11 +26,15 @@ class SubmitFormDelegateController < ApplicationController
       SubmissionEvents.create_with_tracking_data(@submitter, 'delegate_form', request,
                                                  { old_email: @submitter.email, email: })
 
-      @submitter.update!(email:, phone: nil, name: nil, sent_at: nil, opened_at: nil, slug: SecureRandom.base58(14),
-                         values: Submitters.fetch_values_for_delegate(@submitter))
+      @submitter.values = Submitters.fetch_values_for_delegate(@submitter)
+      Submitters.reset_marked_fields_for_delegate!(@submitter)
+
+      @submitter.update!(email:, phone: nil, name: nil, sent_at: nil, opened_at: nil, slug: SecureRandom.base58(14))
     end
 
     SendSubmitterInvitationEmailJob.perform_async('submitter_id' => @submitter.id)
+
+    WebhookUrls.enqueue_events(@submitter, 'form.delegated')
 
     redirect_to submit_form_delegated_path(old_slug)
   end
@@ -43,7 +47,7 @@ class SubmitFormDelegateController < ApplicationController
     return false if submission.completed_at? || submission.archived_at? || submission.expired?
     return false if submission.template&.archived_at?
 
-    SigningSettings.delegatable?(submission) &&
+    SigningSettings.delegatable?(@submitter) &&
       Submitters::AuthorizedForForm.call(@submitter, current_user, request, with_order: true) &&
       @submitter.account.account_configs.exists?(key: AccountConfig::ALLOW_TO_DELEGATE_KEY, value: true)
   end

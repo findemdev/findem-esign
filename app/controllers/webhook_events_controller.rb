@@ -9,7 +9,7 @@ class WebhookEventsController < ApplicationController
 
     @data =
       case @webhook_event.event_type
-      when 'form.started', 'form.completed', 'form.declined', 'form.viewed'
+      when 'form.started', 'form.completed', 'form.declined', 'form.delegated', 'form.viewed'
         Submitters::SerializeForWebhook.call(@webhook_event.record)
       when 'submission.created', 'submission.completed', 'submission.expired'
         Submissions::SerializeForApi.call(@webhook_event.record)

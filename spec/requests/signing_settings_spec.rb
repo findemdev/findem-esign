@@ -121,7 +121,7 @@ describe 'Studio signing settings' do
     expect(invited).to eq([[{ 'submitter_id' => requests.first.submitters.first.id }]])
   end
 
-  it 'keeps delegation out of app-owned submissions and checks consent on the current turn' do
+  it 'keeps delegation out of app submissions that do not ask for it and checks consent on the current turn' do
     update_rules(order: '1', delegate: '1')
     disclosure('draft', version: 'v1', disclosure: 'Test disclosure')
     disclosure('publish', stamp: settings.disclosure_stamp, confirmed: '1')

@@ -210,7 +210,7 @@ class SubmitterMailer < ApplicationMailer
     attach_signing_logo if @studio_message || action_name == 'invitation_email'
     return unless @studio_message && action_name == 'invitation_email' && !@submitter.viewer?
 
-    @can_delegate = SigningSettings.delegatable?(@submitter.submission) &&
+    @can_delegate = SigningSettings.delegatable?(@submitter) &&
                     SigningSettings.new(@current_account).value(SigningSettings::DELEGATE) == true
   end
 

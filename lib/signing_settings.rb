@@ -27,8 +27,14 @@ class SigningSettings
     steps.transform_values { |order| positions.fetch(order) + 1 }
   end
 
-  def self.delegatable?(submission)
-    !submission.account.external_id? || submission.source.in?(%w[invite bulk])
+  # In a platform account an API request must ask for delegation, signer by signer: the platform's apps send documents
+  # that only the named person may sign.
+  def self.delegatable?(submitter)
+    submission = submitter.submission
+
+    return true if !submission.account.external_id? || submission.source.in?(%w[invite bulk])
+
+    submission.source == 'api' && submitter.preferences['allow_to_delegate'] == true
   end
 
   def initialize(account)
