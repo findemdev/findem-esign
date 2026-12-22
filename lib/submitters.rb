@@ -168,6 +168,28 @@ module Submitters
     end
   end
 
+  # Clears the fields the sender marked as the signer's own, with the defaults that would fill them in again.
+  # A value the signer cannot change belongs to the document, whoever signs it.
+  def reset_marked_fields_for_delegate!(submitter)
+    submission = submitter.submission.lock!
+    fields = (submission.template_fields || submission.template.fields).deep_dup
+
+    marked = fields.select do |field|
+      field['submitter_uuid'] == submitter.uuid && !field['readonly'].in?(TRUE_VALUES) &&
+        field.dig('preferences', 'reset_on_delegate').in?(TRUE_VALUES)
+    end
+
+    return if marked.empty?
+
+    marked.each { |field| field.delete('default_value') }
+
+    Submissions.update_template_fields!(submission) if submission.template_fields.blank?
+    submission.update!(template_fields: fields)
+
+    submitter.values = submitter.values.except(*marked.pluck('uuid'))
+    submitter.preferences['default_values']&.reject! { |uuid, _| uuid.in?(marked.pluck('uuid')) }
+  end
+
   def fetch_values_for_delegate(submitter)
     fields = submitter.submission.template_fields || submitter.template.fields
     default_values = submitter.preferences['default_values'] || {}

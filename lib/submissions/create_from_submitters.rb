@@ -424,6 +424,8 @@ module Submissions
       email = Submissions.normalize_email(attrs[:email])
       submitter_preferences = Submitters.normalize_preferences(submission.account, user,
                                                                attrs.merge(submitter_message_preferences(uuid, params)))
+      # Read from the signer alone: a request-wide option would cover the sender's own signers too.
+      allow_to_delegate = attrs[:allow_to_delegate].in?(Submitters::TRUE_VALUES)
       values = attrs[:values] || {}
 
       phone_field_uuid = find_phone_field(submission, values)&.dig('uuid')
@@ -439,7 +441,7 @@ module Submissions
           values: values.except(phone_field_uuid),
           metadata: attrs[:metadata] || {},
           preferences: preferences.merge(submitter_preferences)
-                                  .merge({ default_values: attrs[:values] }.compact_blank)
+                                  .merge({ default_values: attrs[:values], allow_to_delegate: }.compact_blank)
                                   .except('bcc_completed'),
           uuid:
         )

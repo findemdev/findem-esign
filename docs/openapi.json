@@ -1890,6 +1890,11 @@
                           "description": "Set to `true` to require email 2FA verification via a one-time code sent to the email address in order to access the documents.",
                           "default": false
                         },
+                        "allow_to_delegate": {
+                          "type": "boolean",
+                          "description": "In a platform account, set to `true` to let this signer delegate the document to another person. The account must also allow signers to delegate; in other accounts that setting alone decides.",
+                          "default": false
+                        },
                         "message": {
                           "type": "object",
                           "description": "Custom signature request email message for the submitter.",
@@ -2117,6 +2122,11 @@
                                         "type": "boolean"
                                       }
                                     ],
+                                    "default": false
+                                  },
+                                  "reset_on_delegate": {
+                                    "type": "boolean",
+                                    "description": "Set to `true` to clear the field for the next signer when this signer delegates the document. A read-only field keeps its value.",
                                     "default": false
                                   },
                                   "reasons": {
@@ -2802,6 +2812,7 @@
                               "invite_party",
                               "complete_form",
                               "decline_form",
+                              "delegate_form",
                               "api_complete_form"
                             ]
                           },
@@ -2811,7 +2822,7 @@
                           },
                           "data": {
                             "type": "object",
-                            "description": "Additional event details object."
+                            "description": "Additional event details object. In a `delegate_form` event, `old_email` and `email` are the addresses of the previous and the next signer."
                           }
                         }
                       }
@@ -6660,6 +6671,7 @@
                               "invite_party",
                               "complete_form",
                               "decline_form",
+                              "delegate_form",
                               "api_complete_form"
                             ]
                           },
@@ -6669,7 +6681,7 @@
                           },
                           "data": {
                             "type": "object",
-                            "description": "Additional event details object."
+                            "description": "Additional event details object. In a `delegate_form` event, `old_email` and `email` are the addresses of the previous and the next signer."
                           }
                         }
                       }
@@ -7115,6 +7127,11 @@
                                   "type": "boolean"
                                 }
                               ],
+                              "default": false
+                            },
+                            "reset_on_delegate": {
+                              "type": "boolean",
+                              "description": "Set to `true` to clear the field for the next signer when this signer delegates the document. A read-only field keeps its value.",
                               "default": false
                             },
                             "reasons": {
@@ -7650,6 +7667,7 @@
                                     "invite_party",
                                     "complete_form",
                                     "decline_form",
+                                    "delegate_form",
                                     "api_complete_form"
                                   ]
                                 },
@@ -7659,7 +7677,7 @@
                                 },
                                 "data": {
                                   "type": "object",
-                                  "description": "Additional event details object."
+                                  "description": "Additional event details object. In a `delegate_form` event, `old_email` and `email` are the addresses of the previous and the next signer."
                                 }
                               }
                             }
@@ -11359,7 +11377,7 @@
     "formWebhook": {
       "post": {
         "summary": "Form Webhook",
-        "description": "During the form filling and signing process, 4 types of events may occur and are dispatched at different stages: <ul><li><strong>'form.viewed'</strong> event is triggered when the submitter first opens the form.</li><li><strong>'form.started'</strong> event is triggered when the submitter initiates filling out the form.</li><li><strong>'form.completed'</strong> event is triggered upon successful form completion and signing by one of the parties.</li><li><strong>'form.declined'</strong> event is triggered when a signer declines the submission.</li></ul> It's important to note that each of these events contain information available at the time of dispatch, so some data may be missing or incomplete depending on the specific event. Failed webhook requests (4xx, 5xx) are automatically retried multiple times within 48 hours (every 2^attempt minutes) for all production accounts.<br><b>Related Guides</b><br><a href=\"https://www.docuseal.com/guides/download-signed-documents\" class=\"link\">Download Signed Documents</a>",
+        "description": "During the form filling and signing process, 5 types of events may occur and are dispatched at different stages: <ul><li><strong>'form.viewed'</strong> event is triggered when the submitter first opens the form.</li><li><strong>'form.started'</strong> event is triggered when the submitter initiates filling out the form.</li><li><strong>'form.completed'</strong> event is triggered upon successful form completion and signing by one of the parties.</li><li><strong>'form.declined'</strong> event is triggered when a signer declines the submission.</li><li><strong>'form.delegated'</strong> event is triggered when a signer passes the document to another person. The data is the submitter with the new person's email.</li></ul> It's important to note that each of these events contain information available at the time of dispatch, so some data may be missing or incomplete depending on the specific event. Failed webhook requests (4xx, 5xx) are automatically retried multiple times within 48 hours (every 2^attempt minutes) for all production accounts.<br><b>Related Guides</b><br><a href=\"https://www.docuseal.com/guides/download-signed-documents\" class=\"link\">Download Signed Documents</a>",
         "operationId": "formWebhook",
         "requestBody": {
           "required": true,
@@ -11375,7 +11393,8 @@
                       "form.viewed",
                       "form.started",
                       "form.completed",
-                      "form.declined"
+                      "form.declined",
+                      "form.delegated"
                     ]
                   },
                   "timestamp": {
@@ -12034,6 +12053,7 @@
                                 "invite_party",
                                 "complete_form",
                                 "decline_form",
+                                "delegate_form",
                                 "api_complete_form"
                               ]
                             },
@@ -12043,7 +12063,7 @@
                             },
                             "data": {
                               "type": "object",
-                              "description": "Additional event details object."
+                              "description": "Additional event details object. In a `delegate_form` event, `old_email` and `email` are the addresses of the previous and the next signer."
                             }
                           }
                         }

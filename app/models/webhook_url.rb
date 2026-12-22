@@ -29,6 +29,7 @@ class WebhookUrl < ApplicationRecord
     form.started
     form.completed
     form.declined
+    form.delegated
     submission.created
     submission.completed
     submission.expired

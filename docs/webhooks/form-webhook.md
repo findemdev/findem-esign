@@ -1,11 +1,12 @@
 # Form Webhook
 
-During the form filling and signing process, 4 types of events may occur and are dispatched at different stages:
+During the form filling and signing process, 5 types of events may occur and are dispatched at different stages:
 
 - **'form.viewed'** event is triggered when the submitter first opens the form.
 - **'form.started'** event is triggered when the submitter initiates filling out the form.
 - **'form.completed'** event is triggered upon successful form completion and signing by one of the parties.
 - **'form.declined'** event is triggered when a signer declines the submission.
+- **'form.delegated'** event is triggered when a signer passes the document to another person. The data is the submitter with the new person's email.
 
  It's important to note that each of these events contain information available at the time of dispatch, so some data may be missing or incomplete depending on the specific event. Failed webhook requests (4xx, 5xx) are automatically retried multiple times within 48 hours (every 2^attempt minutes) for all production accounts.  
 **Related Guides**  
@@ -20,7 +21,8 @@ During the form filling and signing process, 4 types of events may occur and are
       "form.viewed",
       "form.started",
       "form.completed",
-      "form.declined"
+      "form.declined",
+      "form.delegated"
     ]
   },
   "timestamp": {

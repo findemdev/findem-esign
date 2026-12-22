@@ -62,7 +62,7 @@ module Submitters
 
     def delegation_enabled?(configs, submitter)
       find_safe_value(configs, AccountConfig::ALLOW_TO_DELEGATE_KEY) == true &&
-        SigningSettings.delegatable?(submitter.submission)
+        SigningSettings.delegatable?(submitter)
     end
 
     def find_safe_value(configs, key)

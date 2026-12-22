@@ -87,6 +87,7 @@ module Params
       type(submitter_params, :metadata, Hash)
       boolean(submitter_params, :send_email)
       boolean(submitter_params, :send_sms)
+      boolean(submitter_params, :allow_to_delegate)
       type(submitter_params, :completed_redirect_url, String)
       type(submitter_params, :fields, Array)
 
